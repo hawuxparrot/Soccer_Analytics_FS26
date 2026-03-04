@@ -1,0 +1,8 @@
+pandas
+numpy
+matplotlib
+seaborn
+jupyter
+statsbombpy
+statsbombpy-local
+scikit-learn
