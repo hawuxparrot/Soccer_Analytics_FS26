@@ -1,8 +1,8 @@
 pandas
 numpy
+jupyterlab
 matplotlib
 seaborn
-jupyter
 statsbombpy
 statsbombpy-local
 scikit-learn
