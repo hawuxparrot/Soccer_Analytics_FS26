@@ -9,6 +9,10 @@ Environment should be configured as follows:
 3. ```pip install -r requirements.txt``` to install requirements listed in requirements.txt. Feel free to add libraries whenever needed
 4. Download and install data (currently found in gitlab repo, may be found in polybox later)
 
+## Notes
+The data in the data/statsbomb/league_phase folder does not seem to be friendly to statsbombpy_local, need to write own scripts to extract data.
+To save everyones time, Kairat's data is at 4028822_lineups.json, 4028822 seems to be te id
+
 This repository is part of course 
 [851-0557-00L Soccer Analytics](https://www.vvz.ethz.ch/Vorlesungsverzeichnis/lerneinheit.view?semkez=2026S&ansicht=ALLE&lerneinheitId=199148&lang=en), 
 but all project work is performed in the associated 
