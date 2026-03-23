@@ -21,3 +21,9 @@ but all project work is performed in the associated
 where you will also find the slides from the lectures.
 
 <strong><big>[`--- GO TO WIKI ---`](https://gitlab.ethz.ch/socceranalytics/uefa-cl-2025-2026/-/wikis/home)</big></strong>
+
+
+### For 2nd homework: 3 Elementary Data Analyses
+K-Means clustering of players in 3 pairs of related categories: 1 for defensive stats (tackles, blocks, clearances, touches in back third of pitch), 1 for midfield stats (likely passing-related stats, then touches in middle of pitch), then 1 for attacking stats (touches in middle of pitch, participation in offensive actions)
+
+Interpretation: use this to show understanding of different player's roles on the pitch -- isolate important players for defense, midfield, attack respectively.
