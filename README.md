@@ -22,8 +22,18 @@ where you will also find the slides from the lectures.
 
 <strong><big>[`--- GO TO WIKI ---`](https://gitlab.ethz.ch/socceranalytics/uefa-cl-2025-2026/-/wikis/home)</big></strong>
 
+### Analysis 1
 
-### For 2nd homework: 3 Elementary Data Analyses
-K-Means clustering of players in 3 pairs of related categories: 1 for defensive stats (tackles, blocks, clearances, touches in back third of pitch), 1 for midfield stats (likely passing-related stats, then touches in middle of pitch), then 1 for attacking stats (touches in middle of pitch, participation in offensive actions)
+### Analysis 2
+Clusters teams based on playstyle feature vector (includes basically every not-really-advanced-stat out there, could add these but they are a pain to implement). 
+generate results by running
+```python src/team_playstyle_combined_viz.py --per100actions``` for clustering per 100 actions (normalizes by number of actions), or
+```python src/team_playstyle_combined_viz.py --per90``` for clustering per 90 minutes (tracks total number of actions per match)
 
-Interpretation: use this to show understanding of different player's roles on the pitch -- isolate important players for defense, midfield, attack respectively.
+#### Summary of Findings:
+Clear similarity of Kairat with other "underdog" teams in CL. We have Man City at one end, which we can interpret as representing dominant, possession-based play focusing on breaking down weaker opposition. At the other we have small teams with less financial resources and therefore few if any superstars and quality players. A notable outlier is Atletico Madrid (lol), who play very similar to Kairat and other underdog teams despite being a well-funded and successful club. (Note: they are known for playing defensively and countering)
+
+*focus on relating this to individual players: show how individual characteristics and quality of Kairat players leads to this playstyle*
+
+### Analysis 3
+
