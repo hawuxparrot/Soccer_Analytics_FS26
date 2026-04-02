@@ -1,0 +1,36 @@
+# PC = intercept + sum_j w_j * z_j  (z_j = standardized features from match scaler)
+# sklearn: score = dot(X - pca.mean_, components_.T)
+
+PC1 explained_variance_ratio=0.81499526
+  intercept b = 0.0000000000
+  w[carries] = 0.2758915750
+  w[clearances] = 0.2121343179
+  w[final_third_entries] = 0.2753941947
+  w[interceptions] = 0.2270101881
+  w[pass_attempts] = 0.2817458889
+  w[pressures_att_half] = 0.2645215294
+  w[pressures] = 0.2673615041
+  w[progressive_carries] = 0.2715252727
+  w[progressive_passes] = 0.2884433889
+  w[shots] = 0.2506889431
+  w[tackles] = 0.2504247415
+  w[touches_in_box] = 0.2783068092
+  w[pass_completion_rate] = 0.2923574385
+  w[mean_start_x_actions] = 0.2919967657
+
+PC2 explained_variance_ratio=0.06789451
+  intercept b = 0.0000000000
+  w[carries] = -0.2835668298
+  w[clearances] = 0.5597683156
+  w[final_third_entries] = -0.2768829657
+  w[interceptions] = 0.2755652444
+  w[pass_attempts] = -0.2270920208
+  w[pressures_att_half] = 0.0033929024
+  w[pressures] = 0.2856690794
+  w[progressive_carries] = -0.2789107453
+  w[progressive_passes] = -0.0593836979
+  w[shots] = -0.2968851450
+  w[tackles] = 0.3620746448
+  w[touches_in_box] = 0.1337196324
+  w[pass_completion_rate] = 0.0305401534
+  w[mean_start_x_actions] = -0.0330102780
