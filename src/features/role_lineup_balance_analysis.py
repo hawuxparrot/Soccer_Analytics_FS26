@@ -1,7 +1,7 @@
 """
 Analysis A: Kairat FC positional / line balance from local StatsBomb event JSON.
 
-Reads match ids from CSV (same pattern as notebooks/exploration/passes.ipynb),
+Reads match ids from CSV (same pattern as notebooks/exploration/01_passes.ipynb),
 loads {statsbomb_id}.json event lists, filters to the chosen team (default Kairat),
 estimates minutes from Starting XI + Substitution events, maps positions to
 Def / Mid / Fwd / GK (stored in CSV), aggregates event counts, exports per-90 tables
@@ -62,8 +62,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("results/analysis_a"),
-        help="Directory for CSV and PNG outputs.",
+        default=Path("results/role_lineup_balance"),
+        help="Directory for CSV and PNG outputs (default: results/role_lineup_balance).",
     )
     p.add_argument(
         "--min-minutes",

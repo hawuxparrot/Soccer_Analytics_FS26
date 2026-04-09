@@ -2,6 +2,13 @@ data/**
 !data/**/
 !data/**/.gitkeep
 
+# Large binary / model artefacts — document how to reproduce in docs/
+*.pkl
+*.h5
+*.joblib
+results/models/**
+!results/models/.gitkeep
+
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -219,5 +226,21 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# OS-generated files
+# macOS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+desktop.ini
+*.lnk
 
 .gitignore_local

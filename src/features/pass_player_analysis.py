@@ -1,7 +1,7 @@
 """
 Analyze player passing performance from local StatsBomb event JSON files.
 
-This script follows the same data access pattern used in notebooks/exploration/passes.ipynb:
+This script follows the same data access pattern used in notebooks/exploration/01_passes.ipynb:
 1) read match metadata from CSV (with a StatsBomb match-id column)
 2) load one JSON file per match id from a local folder
 3) iterate through events and keep pass events
@@ -51,8 +51,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("results/player_pass_vs_team.csv"),
-        help="Output CSV path (default: results/player_pass_vs_team.csv).",
+        default=Path("results/reports/player_pass_vs_team.csv"),
+        help="Output CSV path (default: results/reports/player_pass_vs_team.csv).",
     )
     return parser.parse_args()
 

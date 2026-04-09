@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MATCHES_CSV = ROOT / "data" / "raw" / "matches.csv"
 STATSBOMB_DIR = ROOT / "data" / "raw" / "statsbomb" / "league_phase"
 SKILLCORNER_DIR = ROOT / "data" / "raw" / "skillcorner"
-OUT_DIR = ROOT / "results" / "analysis3"
+OUT_DIR = ROOT / "results" / "figures" / "player_profiles"
 
 SKILLCORNER_NAMES = {
     "Dastan Satpaev": "D. Satpayev",
