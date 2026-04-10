@@ -236,8 +236,10 @@ def plot_playstyle_centroids_figure(
         title="Team",
         ncol=2,
     )
-    fig.tight_layout(rect=[0, 0, 0.72, 1])
-    fig.savefig(out_path, dpi=dpi)
+    # Don't shrink the main axes to "make room" for the legend; instead, let the
+    # saved canvas expand to include it (avoids the horizontally-smushed look).
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
     plt.close(fig)
 
 

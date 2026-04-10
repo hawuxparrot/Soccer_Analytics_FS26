@@ -45,20 +45,20 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("results/analysis_b_playstyle"),
+        default=Path("results/analysis_b_playstyle/per90"),
         help="Directory for outputs (CSVs + PNGs).",
     )
     p.add_argument(
         "--feature-set",
         type=str,
-        default="per100actions",
+        default="per90",
         choices=["per90", "per100actions"],
         help="Which normalized feature block to cluster on.",
     )
     p.add_argument(
         "--method",
         type=str,
-        default="kmeans",
+        default="dbscan",
         choices=["kmeans", "dbscan"],
         help="Clustering method.",
     )
@@ -68,7 +68,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--random-state", type=int, default=42)
 
     # DBSCAN params
-    p.add_argument("--eps", type=float, default=None, help="DBSCAN eps; if omitted, only plot k-distance.")
+    p.add_argument("--eps", type=float, default=1.0, help="DBSCAN eps.")
     p.add_argument("--min-samples", type=int, default=8)
 
     p.add_argument(
@@ -145,6 +145,25 @@ def plot_pca(prep: PreparedData, labels: np.ndarray, out: Path, highlight_team: 
     hi = dfp[dfp["team_name"] == highlight_team]
     if not hi.empty:
         ax.scatter(hi["pc1"], hi["pc2"], s=60, facecolors="none", edgecolors="black", linewidths=1.2, label=highlight_team)
+        # Label each highlighted match with opponent + date (so outliers are identifiable).
+        for _, r in hi.iterrows():
+            opp = str(r.get("opponent_name", "") or "")
+            date = str(r.get("date", "") or "")
+            ha = str(r.get("home_away", "") or "")
+            vs_at = "vs" if ha.lower() == "home" else "@"
+            label = " ".join(x for x in (date, vs_at, opp) if x)
+            if not label:
+                label = str(r.get("match_id", "") or "")
+            ax.annotate(
+                label,
+                (float(r["pc1"]), float(r["pc2"])),
+                xytext=(5, 5),
+                textcoords="offset points",
+                fontsize=6,
+                alpha=0.9,
+                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.65),
+                zorder=10,
+            )
 
     ax.set_title("PCA of team-match playstyle vectors")
     ax.set_xlabel("PC1")
@@ -223,50 +242,20 @@ def main() -> None:
         args.feature_set,
         include_style_extras=not args.no_style_extras,
     )
-
-    if args.method == "kmeans":
-        if args.k is None:
-            metrics = kmeans_sweep(prep.X, args.k_min, args.k_max, args.random_state)
-            metrics_path = args.output_dir / "model_selection_metrics.csv"
-            metrics.to_csv(metrics_path, index=False)
-            best = metrics.dropna().sort_values(["silhouette", "inertia"], ascending=[False, True]).head(1)
-            if best.empty:
-                k = args.k_min
-            else:
-                k = int(best["k"].iloc[0])
-        else:
-            k = args.k
-            metrics_path = None
-
-        labels, km = run_kmeans(prep, k=k, random_state=args.random_state)
-        out = df.copy()
-        out["cluster"] = labels
-        assign_path = args.output_dir / "cluster_assignments_kmeans.csv"
-        out.to_csv(assign_path, index=False)
-
-        plot_pca(prep, labels, args.output_dir / "fig_pca_clusters.png", args.highlight_team)
-        centroid_profile_plot(prep, km, args.output_dir / "fig_cluster_centroid_profiles.png")
-        plot_kairat_cluster_counts(out, args.output_dir / "fig_kairat_cluster_counts.png", args.highlight_team)
-
-        print(f"Wrote {assign_path}")
-        if metrics_path is not None:
-            print(f"Wrote {metrics_path}")
-
-    else:
-        # DBSCAN mode
-        k_distance_plot(prep.X, args.min_samples, args.output_dir / "fig_dbscan_k_distance.png")
-        if args.eps is None:
-            print("Wrote k-distance plot. Provide --eps to run DBSCAN.")
-            return
-        db = DBSCAN(eps=args.eps, min_samples=args.min_samples)
-        labels = db.fit_predict(prep.X)
-        out = df.copy()
-        out["cluster"] = labels
-        assign_path = args.output_dir / "cluster_assignments_dbscan.csv"
-        out.to_csv(assign_path, index=False)
-        plot_pca(prep, labels, args.output_dir / "fig_pca_clusters_dbscan.png", args.highlight_team)
-        plot_kairat_cluster_counts(out, args.output_dir / "fig_kairat_cluster_counts_dbscan.png", args.highlight_team)
-        print(f"Wrote {assign_path}")
+    
+    k_distance_plot(prep.X, args.min_samples, args.output_dir / "fig_dbscan_k_distance.png")
+    if args.eps is None:
+        print("Wrote k-distance plot. Provide --eps to run DBSCAN.")
+        return
+    db = DBSCAN(eps=args.eps, min_samples=args.min_samples)
+    labels = db.fit_predict(prep.X)
+    out = df.copy()
+    out["cluster"] = labels
+    assign_path = args.output_dir / "cluster_assignments_dbscan.csv"
+    out.to_csv(assign_path, index=False)
+    plot_pca(prep, labels, args.output_dir / "fig_pca_clusters.png", args.highlight_team)
+    plot_kairat_cluster_counts(out, args.output_dir / "fig_kairat_cluster_counts.png", args.highlight_team)
+    print(f"Wrote {assign_path}")
 
 
 if __name__ == "__main__":
