@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -282,6 +283,53 @@ class TeamMatchAgg:
         return self.mean_start_x_actions_sum / self.mean_start_x_actions_n
 
 
+def _update_team_match_agg_from_event(agg: TeamMatchAgg, e: dict[str, Any]) -> None:
+    """Increment one ``TeamMatchAgg`` from a single StatsBomb event (team already filtered)."""
+    typ = (e.get("type") or {}).get("name") or ""
+    loc = e.get("location")
+
+    if is_on_ball_action(typ):
+        agg.team_actions += 1
+
+    if typ == "Pass":
+        agg.pass_attempts += 1
+        if is_completed_pass(e):
+            agg.pass_completed += 1
+        if is_progressive_pass(e):
+            agg.progressive_passes += 1
+        if final_third_entry_from_pass(e):
+            agg.final_third_entries += 1
+        agg.add_start_x(loc)
+
+    elif typ == "Carry":
+        agg.carries += 1
+        if is_progressive_carry(e):
+            agg.progressive_carries += 1
+        if final_third_entry_from_carry(e):
+            agg.final_third_entries += 1
+        agg.add_start_x(loc)
+
+    elif typ == "Shot":
+        agg.shots += 1
+
+    elif typ == "Pressure":
+        agg.pressures += 1
+        if loc and len(loc) >= 2 and float(loc[0]) >= 60.0:
+            agg.pressures_att_half += 1
+
+    elif typ == "Interception":
+        agg.interceptions += 1
+
+    elif typ == "Clearance":
+        agg.clearances += 1
+
+    if is_tackle_duel(e):
+        agg.tackles += 1
+
+    if loc and in_either_penalty_box(loc):
+        agg.touches_in_box += 1
+
+
 def aggregate_team_match(events: list[dict[str, Any]], team_name: str) -> TeamMatchAgg:
     """Count team-level metrics from StatsBomb events for ``team_name``.
 
@@ -300,52 +348,147 @@ def aggregate_team_match(events: list[dict[str, Any]], team_name: str) -> TeamMa
     for e in events:
         if e.get("team", {}).get("name") != team_name:
             continue
-
-        typ = (e.get("type") or {}).get("name") or ""
-        loc = e.get("location")
-
-        if is_on_ball_action(typ):
-            agg.team_actions += 1
-
-        if typ == "Pass":
-            agg.pass_attempts += 1
-            if is_completed_pass(e):
-                agg.pass_completed += 1
-            if is_progressive_pass(e):
-                agg.progressive_passes += 1
-            if final_third_entry_from_pass(e):
-                agg.final_third_entries += 1
-            agg.add_start_x(loc)
-
-        elif typ == "Carry":
-            agg.carries += 1
-            if is_progressive_carry(e):
-                agg.progressive_carries += 1
-            if final_third_entry_from_carry(e):
-                agg.final_third_entries += 1
-            agg.add_start_x(loc)
-
-        elif typ == "Shot":
-            agg.shots += 1
-
-        elif typ == "Pressure":
-            agg.pressures += 1
-            if loc and len(loc) >= 2 and float(loc[0]) >= 60.0:
-                agg.pressures_att_half += 1
-
-        elif typ == "Interception":
-            agg.interceptions += 1
-
-        elif typ == "Clearance":
-            agg.clearances += 1
-
-        if is_tackle_duel(e):
-            agg.tackles += 1
-
-        if loc and in_either_penalty_box(loc):
-            agg.touches_in_box += 1
+        _update_team_match_agg_from_event(agg, e)
 
     return agg
+
+
+def aggregate_players_match(events: list[dict[str, Any]], team_name: str) -> dict[str, TeamMatchAgg]:
+    """Per-player ``TeamMatchAgg`` for one match (same event rules as ``aggregate_team_match``).
+
+    Args:
+        events: Full match event list.
+        team_name: Team to attribute events to.
+
+    Returns:
+        Mapping ``player_name ->`` accumulated counts for that player in this match.
+    """
+    out: dict[str, TeamMatchAgg] = defaultdict(TeamMatchAgg)
+    for e in events:
+        if e.get("team", {}).get("name") != team_name:
+            continue
+        player = (e.get("player") or {}).get("name")
+        if not player:
+            continue
+        _update_team_match_agg_from_event(out[player], e)
+    return dict(out)
+
+
+def merge_team_match_agg(dst: TeamMatchAgg, src: TeamMatchAgg) -> None:
+    """Add ``src`` counts into ``dst`` (season-style accumulation)."""
+    dst.pass_attempts += src.pass_attempts
+    dst.pass_completed += src.pass_completed
+    dst.progressive_passes += src.progressive_passes
+    dst.carries += src.carries
+    dst.progressive_carries += src.progressive_carries
+    dst.final_third_entries += src.final_third_entries
+    dst.mean_start_x_actions_sum += src.mean_start_x_actions_sum
+    dst.mean_start_x_actions_n += src.mean_start_x_actions_n
+    dst.shots += src.shots
+    dst.touches_in_box += src.touches_in_box
+    dst.pressures += src.pressures
+    dst.pressures_att_half += src.pressures_att_half
+    dst.interceptions += src.interceptions
+    dst.clearances += src.clearances
+    dst.tackles += src.tackles
+    dst.team_actions += src.team_actions
+
+
+def team_match_agg_to_measure_dict(agg: TeamMatchAgg, minutes: float) -> dict[str, Any]:
+    """Raw counts plus ``*_per90`` / ``*_per100actions`` / rate columns (team_match CSV schema)."""
+    pass_completion_rate = safe_rate(agg.pass_completed, agg.pass_attempts)
+    mean_x = agg.mean_start_x_actions()
+
+    base: dict[str, Any] = {
+        "team_actions": agg.team_actions,
+        "pass_attempts": agg.pass_attempts,
+        "pass_completed": agg.pass_completed,
+        "pass_completion_rate": None
+        if pass_completion_rate is None
+        else round(float(pass_completion_rate), 4),
+        "progressive_passes": agg.progressive_passes,
+        "carries": agg.carries,
+        "progressive_carries": agg.progressive_carries,
+        "final_third_entries": agg.final_third_entries,
+        "mean_start_x_actions": None if mean_x is None else round(float(mean_x), 3),
+        "shots": agg.shots,
+        "touches_in_box": agg.touches_in_box,
+        "pressures": agg.pressures,
+        "pressures_att_half": agg.pressures_att_half,
+        "interceptions": agg.interceptions,
+        "clearances": agg.clearances,
+        "tackles": agg.tackles,
+    }
+
+    if minutes > 0:
+        for k in (
+            "pass_attempts",
+            "progressive_passes",
+            "carries",
+            "progressive_carries",
+            "final_third_entries",
+            "shots",
+            "touches_in_box",
+            "pressures",
+            "pressures_att_half",
+            "interceptions",
+            "clearances",
+            "tackles",
+        ):
+            base[f"{k}_per90"] = round(90.0 * float(base[k]) / float(minutes), 4)
+    else:
+        for k in (
+            "pass_attempts",
+            "progressive_passes",
+            "carries",
+            "progressive_carries",
+            "final_third_entries",
+            "shots",
+            "touches_in_box",
+            "pressures",
+            "pressures_att_half",
+            "interceptions",
+            "clearances",
+            "tackles",
+        ):
+            base[f"{k}_per90"] = None
+
+    if agg.team_actions > 0:
+        for k in (
+            "pass_attempts",
+            "progressive_passes",
+            "carries",
+            "progressive_carries",
+            "final_third_entries",
+            "shots",
+            "touches_in_box",
+            "pressures",
+            "pressures_att_half",
+            "interceptions",
+            "clearances",
+            "tackles",
+        ):
+            base[f"{k}_per100actions"] = round(
+                100.0 * float(base[k]) / float(agg.team_actions), 4
+            )
+    else:
+        for k in (
+            "pass_attempts",
+            "progressive_passes",
+            "carries",
+            "progressive_carries",
+            "final_third_entries",
+            "shots",
+            "touches_in_box",
+            "pressures",
+            "pressures_att_half",
+            "interceptions",
+            "clearances",
+            "tackles",
+        ):
+            base[f"{k}_per100actions"] = None
+
+    return base
 
 
 def team_minutes_proxy(events: list[dict[str, Any]]) -> float:
@@ -409,9 +552,6 @@ def main() -> None:
             opponent = str(r["away"] if ha == "home" else r["home"])
 
             agg = aggregate_team_match(events, team)
-            pass_completion_rate = safe_rate(agg.pass_completed, agg.pass_attempts)
-            mean_x = agg.mean_start_x_actions()
-
             base = {
                 "match_id": match_id,
                 "date": r.get("date"),
@@ -420,93 +560,8 @@ def main() -> None:
                 "team_name": team,
                 "opponent_name": opponent,
                 "minutes": round(float(minutes), 3),
-                "team_actions": agg.team_actions,
-                "pass_attempts": agg.pass_attempts,
-                "pass_completed": agg.pass_completed,
-                "pass_completion_rate": None if pass_completion_rate is None else round(float(pass_completion_rate), 4),
-                "progressive_passes": agg.progressive_passes,
-                "carries": agg.carries,
-                "progressive_carries": agg.progressive_carries,
-                "final_third_entries": agg.final_third_entries,
-                "mean_start_x_actions": None if mean_x is None else round(float(mean_x), 3),
-                "shots": agg.shots,
-                "touches_in_box": agg.touches_in_box,
-                "pressures": agg.pressures,
-                "pressures_att_half": agg.pressures_att_half,
-                "interceptions": agg.interceptions,
-                "clearances": agg.clearances,
-                "tackles": agg.tackles,
+                **team_match_agg_to_measure_dict(agg, float(minutes)),
             }
-
-            # per90
-            if minutes > 0:
-                for k in (
-                    "pass_attempts",
-                    "progressive_passes",
-                    "carries",
-                    "progressive_carries",
-                    "final_third_entries",
-                    "shots",
-                    "touches_in_box",
-                    "pressures",
-                    "pressures_att_half",
-                    "interceptions",
-                    "clearances",
-                    "tackles",
-                ):
-                    base[f"{k}_per90"] = round(90.0 * float(base[k]) / float(minutes), 4)
-            else:
-                for k in (
-                    "pass_attempts",
-                    "progressive_passes",
-                    "carries",
-                    "progressive_carries",
-                    "final_third_entries",
-                    "shots",
-                    "touches_in_box",
-                    "pressures",
-                    "pressures_att_half",
-                    "interceptions",
-                    "clearances",
-                    "tackles",
-                ):
-                    base[f"{k}_per90"] = None
-
-            # per100actions
-            if agg.team_actions > 0:
-                for k in (
-                    "pass_attempts",
-                    "progressive_passes",
-                    "carries",
-                    "progressive_carries",
-                    "final_third_entries",
-                    "shots",
-                    "touches_in_box",
-                    "pressures",
-                    "pressures_att_half",
-                    "interceptions",
-                    "clearances",
-                    "tackles",
-                ):
-                    base[f"{k}_per100actions"] = round(
-                        100.0 * float(base[k]) / float(agg.team_actions), 4
-                    )
-            else:
-                for k in (
-                    "pass_attempts",
-                    "progressive_passes",
-                    "carries",
-                    "progressive_carries",
-                    "final_third_entries",
-                    "shots",
-                    "touches_in_box",
-                    "pressures",
-                    "pressures_att_half",
-                    "interceptions",
-                    "clearances",
-                    "tackles",
-                ):
-                    base[f"{k}_per100actions"] = None
 
             rows.append(base)
 

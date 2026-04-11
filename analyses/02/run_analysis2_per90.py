@@ -7,6 +7,9 @@ Runs, in order:
   2. Combined PCA / KMeans visualization (interim + figures under output tag).
   3. Optional DBSCAN match-level clustering (same tag as step 2).
   4. Kairat player contributions by team-style cluster.
+  5. Kairat players on team PCA (top minutes vs team centroid figure). Player
+     additive per-90 features are scaled to team-equivalent units (default ×11)
+     before the same scaler/PCA as team rows; see ``docs/analysis2.md``.
 
 Default output tag ``per90_mins`` matches ``docs/analysis2.md`` figure paths.
 Execute from anywhere; project root is detected automatically.
@@ -66,6 +69,20 @@ def main() -> None:
         action="store_true",
         help="Skip Kairat player contributions (step 4).",
     )
+    p.add_argument(
+        "--skip-kairat-players-pca",
+        action="store_true",
+        help="Skip visualization.kairat_players_pca_scatter (step 5).",
+    )
+    p.add_argument(
+        "--additive-scale",
+        type=float,
+        default=11.0,
+        help=(
+            "Passed to kairat_players_pca_scatter (step 5): multiply additive "
+            "*_per90 features by this before team scaler+PCA (default: 11)."
+        ),
+    )
     args = p.parse_args()
     tag = args.output_tag.strip().strip("/")
 
@@ -105,6 +122,17 @@ def main() -> None:
             str(match_style_csv.relative_to(ROOT)),
             "--output-dir",
             str((ROOT / "data" / "interim" / "playstyle" / tag).relative_to(ROOT)),
+        )
+
+    if not args.skip_kairat_players_pca:
+        _run(
+            "visualization.kairat_players_pca_scatter",
+            "--output-tag",
+            tag,
+            "--feature-set",
+            "per90",
+            "--additive-scale",
+            str(args.additive_scale),
         )
 
     print("Analysis 2 (per-90) pipeline finished.", flush=True)

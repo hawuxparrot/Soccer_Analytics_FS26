@@ -11,15 +11,25 @@ The analysis utilizes 14 per-90 metrics, which can be logically grouped into two
 
 PCA was applied to these vectors across multiple CL matches. Plot 1 maps individual match variance, while Plot 2 maps team centroids (season averages).
 
+### Projecting players onto the same PCA as the team centroid
+
+The clustering pipeline fits `StandardScaler` and PCA on **team–match** rows: each feature is a **team total** (or team-aggregated quantity) per team-minute. A **player** row uses the **same feature names** but each value is an **individual** rate per player-minute. Those two are not directly comparable: for additive count-like metrics, a team rate is on the order of the **sum** of outfield contributions, while a player rate describes **one** person. Feeding raw player per-90 vectors through the team-fitted scaler therefore pushes all players to an extreme of PC space relative to the Kairat team centroid.
+
+For the player overlay figure, **additive** `*_per90` (and `*_per100actions` when that feature set is used) columns are multiplied by a **team-equivalent scale** (default **11**, i.e. roughly the number of outfield players) **before** `transform` with the existing scaler and PCA. `pass_completion_rate` and `mean_start_x_actions` are left unchanged (scale factor 1) because they are already on a comparable scale to team rows. This does not change the fitted centroids or loadings; it only aligns player magnitudes to the **same units** as team rows so distances in the plot are interpretable relative to the **existing** cluster geometry. The default can be overridden with `--additive-scale` on `visualization.kairat_players_pca_scatter` or `analyses/02/run_analysis2_per90.py`.
+
 ## Results
 
 ![Plot_1: Playstyle Centroids per Team](results/figures/analysis_b_playstyle/per90_mins/fig_playstyle_centroids_and_variance.png)
 
 ![Plot_2: Playstyle points per Match](results/figures/analysis_b_playstyle/per90_mins/fig_pca_clusters.png)
 
+![Plot_3: Kairat team centroid and top players on the same PCA](results/figures/analysis_b_playstyle/per90_mins/fig_kairat_players_on_team_pca.png)
+
 **3.1 The Dominance Axis (PC1 - 81.5% Variance)** PC1 serves as a clear "Dominance Axis." Elite CL teams anchor the far right, characterized by high progression and advanced action start points. Kairat’s team centroid (Plot 2) sits distinctly to the left of these elite teams. This quantitatively confirms that Kairat does not compete for territorial dominance against top-tier opposition, instead operating as a reactive, low-block unit.
 
 **3.2 Tactical Fluidity (Plot 1 Variance)** Despite the left-leaning centroid, Kairat’s individual match points (Plot 1) scatter across both the blue and orange clusters. This indicates a highly context-dependent playstyle. Kairat acts as a tactical chameleon: they adapt their structural depth and pressing intensity drastically depending on the specific opponent, rather than enforcing a rigid, universal game plan. An alternative explanation would be that Kairat are used to playing a more dominant and aggressive playstyle as the dominant club in the Kazakh league, but are often forced to play defensively and on the counter against strong European opposition.
+
+**3.3 Players vs team centroid (Plot 3)** Plot 3 places Kairat’s season team centroid alongside the top players by minutes in the **same** PCA as the clustering analysis, after scaling additive player per-90 features to team-equivalent magnitudes (see *Projecting players onto the same PCA* above). The plot is meant to show how individual profiles sit relative to the team’s position in style space—not to relabel players as “good” or “bad” from raw coordinates alone.
 
 ## Implications for Individual Player Analyses
 Evaluating Kairat players using benchmarks set by right-side PC1 (dominant) teams leads to severe misinterpretation of player quality. The same goes for statistics counting absolute numbers, including total passes, total shots, and total goals, since Kairat simply does not get many chances on the ball. 
