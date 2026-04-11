@@ -23,19 +23,22 @@ from typing import Any
 
 import pandas as pd
 
+from .paths import PLAYSTYLE_INTERIM, PLAYSTYLE_PROCESSED
+
 
 def parse_args() -> argparse.Namespace:
+    """Parse CLI for Kairat player contributions by cluster or team-style cluster."""
     p = argparse.ArgumentParser(description="Compute Kairat player contributions by cluster.")
     p.add_argument(
         "--features",
         type=Path,
-        default=Path("results/analysis_b_playstyle/team_match_features.csv"),
+        default=PLAYSTYLE_PROCESSED / "team_match_features.csv",
         help="Team-match features CSV.",
     )
     p.add_argument(
         "--clusters",
         type=Path,
-        default=Path("results/analysis_b_playstyle/cluster_assignments_kmeans.csv"),
+        default=PLAYSTYLE_INTERIM / "cluster_assignments_kmeans.csv",
         help="Per-match cluster CSV (match_id, team_name, cluster). Used if --match-style-clusters not set.",
     )
     p.add_argument(
@@ -63,29 +66,47 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("results/analysis_b_playstyle"),
-        help="Output directory.",
+        default=PLAYSTYLE_INTERIM,
+        help="Output directory for player contribution CSVs (interim / reusable).",
     )
     return p.parse_args()
 
 
 def load_events(path: Path) -> list[dict[str, Any]]:
+    """Load StatsBomb match JSON as a list of event dicts.
+
+    Args:
+        path: ``{match_id}.json`` under ``data/statsbomb/...``.
+
+    Returns:
+        Event list, or empty if the file root is not a JSON array.
+    """
     with path.open("r", encoding="utf-8") as f:
         data = json.load(f)
     return data if isinstance(data, list) else []
 
 
 def event_time_minutes(e: dict[str, Any]) -> float:
+    """Minutes from kickoff for one event (``minute`` + ``second``)."""
     return float(e.get("minute", 0)) + float(e.get("second", 0)) / 60.0
 
 
 def match_duration_minutes(events: list[dict[str, Any]]) -> float:
+    """Latest event time in the match (for minutes weighting).
+
+    Args:
+        events: Full event array for one match.
+
+    Returns:
+        Max clock time in minutes, or ``90.0`` if empty.
+    """
     if not events:
         return 90.0
     return max(event_time_minutes(e) for e in events)
 
 
 def in_either_penalty_box(loc: list[float] | None) -> bool:
+    """See ``team_playstyle_features.in_either_penalty_box`` (120×80 m pitch)."""
     if not loc or len(loc) < 2:
         return False
     x, y = float(loc[0]), float(loc[1])
@@ -95,6 +116,7 @@ def in_either_penalty_box(loc: list[float] | None) -> bool:
 
 
 def is_progressive_pass(event: dict[str, Any]) -> bool:
+    """10 m forward pass (aligned with team feature extraction)."""
     loc = event.get("location")
     if not loc or len(loc) < 2:
         return False
@@ -106,6 +128,7 @@ def is_progressive_pass(event: dict[str, Any]) -> bool:
 
 
 def is_progressive_carry(event: dict[str, Any]) -> bool:
+    """10 m forward carry."""
     loc = event.get("location")
     if not loc or len(loc) < 2:
         return False
@@ -117,11 +140,13 @@ def is_progressive_carry(event: dict[str, Any]) -> bool:
 
 
 def is_completed_pass(event: dict[str, Any]) -> bool:
+    """Completed pass: missing ``pass.outcome``."""
     p = event.get("pass") or {}
     return p.get("outcome") is None
 
 
 def is_tackle_duel(event: dict[str, Any]) -> bool:
+    """Tackle duel subtype (see team feature script)."""
     if (event.get("type") or {}).get("name") != "Duel":
         return False
     duel = event.get("duel") or {}
@@ -130,6 +155,15 @@ def is_tackle_duel(event: dict[str, Any]) -> bool:
 
 
 def aggregate_player_match(events: list[dict[str, Any]], team: str) -> dict[str, dict[str, int]]:
+    """Per-player raw counts for one match and one team (subset of team-level metrics).
+
+    Args:
+        events: Full event list.
+        team: ``team.name`` to filter.
+
+    Returns:
+        Nested dict ``player -> metric -> count``.
+    """
     counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for e in events:
         if e.get("team", {}).get("name") != team:
@@ -164,12 +198,14 @@ def aggregate_player_match(events: list[dict[str, Any]], team: str) -> dict[str,
 
 
 def merge_counts(dst: dict[str, dict[str, int]], src: dict[str, dict[str, int]]) -> None:
+    """Add integer counts from ``src`` into ``dst`` in place."""
     for player, d in src.items():
         for k, v in d.items():
             dst[player][k] += int(v)
 
 
 def main() -> None:
+    """CLI: aggregate Kairat player stats overall and by cluster from events + cluster CSV."""
     args = parse_args()
     if not args.features.exists():
         raise FileNotFoundError(f"Missing input: {args.features}")

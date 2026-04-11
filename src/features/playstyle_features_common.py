@@ -21,10 +21,18 @@ def select_playstyle_feature_columns(
     *,
     include_style_extras: bool = True,
 ) -> list[str]:
-    """
-    Return ordered feature column names present in df.
+    """Pick columns for clustering or PCA from a team-match feature table.
 
-    feature_set: "per90" or "per100actions"
+    Args:
+        df: Wide table containing ``*_per90`` and/or ``*_per100actions`` columns
+            (StatsBomb-derived aggregates; see ``team_playstyle_features``).
+        feature_set: ``"per90"`` (time-normalized rates) or ``"per100actions"``
+            (rates per 100 on-ball actions: Pass, Carry, Shot, Dribble).
+        include_style_extras: If True, append ``pass_completion_rate`` and
+            ``mean_start_x_actions`` when present (not suffix-based).
+
+    Returns:
+        Ordered list of column names present in ``df`` for the chosen block.
     """
     if feature_set not in ("per90", "per100actions"):
         raise ValueError(f"feature_set must be per90 or per100actions, got {feature_set!r}")

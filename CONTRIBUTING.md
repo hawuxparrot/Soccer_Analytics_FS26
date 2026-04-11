@@ -70,7 +70,7 @@ project/
 - Each analysis lives in its own numbered subfolder: `01/`, `02/`, `03/`.
 - The folder is self-contained: entry-point scripts, analysis-specific notebooks, and any config files all go here.
 - Scripts in `analyses/` may import from `src/`. The dependency flows one way — `src/` never imports from `analyses/`.
-- Outputs go to `results/figures/` or `results/reports/`, not inside the analysis folder.
+- Outputs go to `results/figures/` (plots), `data/processed/` or `data/interim/` (reusable tables), or `results/reports/` (final prose only), not inside the analysis folder.
 
 ### Shared Code (`src/`)
 
@@ -99,7 +99,7 @@ project/
 ### Results
 
 - Use descriptive names: `results/figures/pca_player_clusters.png`, not `plot1.png`.
-- Organize outputs by type: `results/figures/` for plots, `results/reports/` for CSVs and write-ups, `results/models/` for trained artifacts. Subdirectories within these are encouraged for grouping related outputs.
+- Organize by role: `data/processed/` for analysis-ready datasets reused across scripts; `data/interim/` for regenerable model/cluster pipeline outputs; `results/figures/` for plots; `results/reports/` for final write-ups (not bulk CSV data); `results/models/` for trained artifacts. Subdirectories are encouraged (e.g. `data/processed/playstyle/`).
 - `results/models/` is gitignored. Document how to reproduce any saved model in `docs/`.
 - Generic numbered names like `analysis1/` are not allowed. Use meaningful names.
 

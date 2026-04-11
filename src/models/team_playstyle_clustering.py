@@ -11,13 +11,8 @@ Also exports cluster assignments and (optionally) a PCA scatter plot.
 from __future__ import annotations
 
 import argparse
-import sys
 from dataclasses import dataclass
 from pathlib import Path
-
-_SRC = Path(__file__).resolve().parent
-if str(_SRC) not in sys.path:
-    sys.path.insert(0, str(_SRC))
 
 import matplotlib
 
@@ -31,7 +26,8 @@ from sklearn.metrics import silhouette_score
 from sklearn.neighbors import NearestNeighbors
 from sklearn.preprocessing import StandardScaler
 
-from playstyle_features_common import select_playstyle_feature_columns
+from features.playstyle_features_common import select_playstyle_feature_columns
+from features.paths import PLAYSTYLE_FIGURES, PLAYSTYLE_INTERIM, PLAYSTYLE_PROCESSED
 
 
 def parse_args() -> argparse.Namespace:
@@ -39,14 +35,26 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--input",
         type=Path,
-        default=Path("results/analysis_b_playstyle/team_match_features.csv"),
-        help="Input CSV from team_playstyle_features.py",
+        default=PLAYSTYLE_PROCESSED / "team_match_features.csv",
+        help="Input CSV from features.team_playstyle_features",
     )
     p.add_argument(
-        "--output-dir",
+        "--interim-dir",
         type=Path,
-        default=Path("results/analysis_b_playstyle/per90"),
-        help="Directory for outputs (CSVs + PNGs).",
+        default=None,
+        help="Clustering CSV outputs (default: data/interim/playstyle/<tag>).",
+    )
+    p.add_argument(
+        "--figures-dir",
+        type=Path,
+        default=None,
+        help="PNG outputs (default: results/figures/analysis_b_playstyle/<tag>).",
+    )
+    p.add_argument(
+        "--output-tag",
+        type=str,
+        default="per90",
+        help="Subfolder under playstyle interim + figures (when those dirs not set).",
     )
     p.add_argument(
         "--feature-set",
@@ -234,7 +242,15 @@ def main() -> None:
     args = parse_args()
     if not args.input.exists():
         raise FileNotFoundError(f"Input not found: {args.input}")
-    args.output_dir.mkdir(parents=True, exist_ok=True)
+    tag = (args.output_tag or "").strip().strip("/")
+    interim_dir = args.interim_dir
+    figures_dir = args.figures_dir
+    if interim_dir is None:
+        interim_dir = PLAYSTYLE_INTERIM / tag if tag else PLAYSTYLE_INTERIM
+    if figures_dir is None:
+        figures_dir = PLAYSTYLE_FIGURES / tag if tag else PLAYSTYLE_FIGURES
+    interim_dir.mkdir(parents=True, exist_ok=True)
+    figures_dir.mkdir(parents=True, exist_ok=True)
 
     df = pd.read_csv(args.input)
     prep = prepare(
@@ -242,8 +258,8 @@ def main() -> None:
         args.feature_set,
         include_style_extras=not args.no_style_extras,
     )
-    
-    k_distance_plot(prep.X, args.min_samples, args.output_dir / "fig_dbscan_k_distance.png")
+
+    k_distance_plot(prep.X, args.min_samples, figures_dir / "fig_dbscan_k_distance.png")
     if args.eps is None:
         print("Wrote k-distance plot. Provide --eps to run DBSCAN.")
         return
@@ -251,10 +267,10 @@ def main() -> None:
     labels = db.fit_predict(prep.X)
     out = df.copy()
     out["cluster"] = labels
-    assign_path = args.output_dir / "cluster_assignments_dbscan.csv"
+    assign_path = interim_dir / "cluster_assignments_dbscan.csv"
     out.to_csv(assign_path, index=False)
-    plot_pca(prep, labels, args.output_dir / "fig_pca_clusters.png", args.highlight_team)
-    plot_kairat_cluster_counts(out, args.output_dir / "fig_kairat_cluster_counts.png", args.highlight_team)
+    plot_pca(prep, labels, figures_dir / "fig_pca_clusters.png", args.highlight_team)
+    plot_kairat_cluster_counts(out, figures_dir / "fig_kairat_cluster_counts.png", args.highlight_team)
     print(f"Wrote {assign_path}")
 
 

@@ -12,11 +12,11 @@ Feature sets (--feature-set):
 
 Typical two analyses (use --output-tag so outputs do not overwrite):
 
-  python -m team_playstyle_combined_viz --feature-set per100actions --output-tag per100actions \\
+  python -m visualization.team_playstyle_combined_viz --feature-set per100actions --output-tag per100actions \\
       --main-figure-only
-  python -m team_playstyle_combined_viz --feature-set per90 --output-tag per90 --main-figure-only
+  python -m visualization.team_playstyle_combined_viz --feature-set per90 --output-tag per90 --main-figure-only
 
-Outputs (under output-dir, or output-dir/output-tag/):
+Outputs: tables under data/interim/playstyle/ (optional output-tag subfolder); figures under results/figures/analysis_b_playstyle/.
 - team_clusters_kmeans.csv, team_match_style_clusters.csv, model_selection_metrics_team.csv (if k auto)
 - fig_playstyle_centroids_and_variance.png (main figure)
 - Unless --main-figure-only: fig_team_cluster_profiles.png, fig_kairat_match_variance.png
@@ -26,12 +26,7 @@ from __future__ import annotations
 
 import argparse
 import textwrap
-import sys
 from pathlib import Path
-
-_SRC = Path(__file__).resolve().parent
-if str(_SRC) not in sys.path:
-    sys.path.insert(0, str(_SRC))
 
 import matplotlib
 
@@ -45,7 +40,8 @@ from sklearn.decomposition import PCA
 from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
 
-from playstyle_features_common import select_playstyle_feature_columns
+from features.playstyle_features_common import select_playstyle_feature_columns
+from features.paths import PLAYSTYLE_FIGURES, PLAYSTYLE_INTERIM, PLAYSTYLE_PROCESSED
 
 
 def parse_args() -> argparse.Namespace:
@@ -53,17 +49,24 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--match-csv",
         type=Path,
-        default=Path("results/analysis_b_playstyle/team_match_features.csv"),
+        default=PLAYSTYLE_PROCESSED / "team_match_features.csv",
     )
     p.add_argument(
         "--aggregate-csv",
         type=Path,
-        default=Path("results/analysis_b_playstyle/team_aggregate_features.csv"),
+        default=PLAYSTYLE_PROCESSED / "team_aggregate_features.csv",
     )
     p.add_argument(
-        "--output-dir",
+        "--interim-dir",
         type=Path,
-        default=Path("results/analysis_b_playstyle"),
+        default=PLAYSTYLE_INTERIM,
+        help="Root directory for clustering CSV / PCA text (not final reports).",
+    )
+    p.add_argument(
+        "--figures-dir",
+        type=Path,
+        default=PLAYSTYLE_FIGURES,
+        help="Root directory for PNG outputs.",
     )
     p.add_argument(
         "--feature-set",
@@ -76,7 +79,7 @@ def parse_args() -> argparse.Namespace:
         "--output-tag",
         type=str,
         default=None,
-        help="If set, all outputs go under output-dir/output-tag/ (separate clusterings).",
+        help="If set, outputs go under data/interim/playstyle/<tag>/ and figures under .../analysis_b_playstyle/<tag>/",
     )
     p.add_argument(
         "--main-figure-only",
@@ -248,8 +251,14 @@ def main() -> None:
     for pth in (args.match_csv, args.aggregate_csv):
         if not pth.exists():
             raise FileNotFoundError(pth)
-    out_dir = args.output_dir / args.output_tag if args.output_tag else args.output_dir
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_interim = (
+        args.interim_dir / args.output_tag if args.output_tag else args.interim_dir
+    )
+    out_figures = (
+        args.figures_dir / args.output_tag if args.output_tag else args.figures_dir
+    )
+    out_interim.mkdir(parents=True, exist_ok=True)
+    out_figures.mkdir(parents=True, exist_ok=True)
 
     match_df = pd.read_csv(args.match_csv)
     agg_df = pd.read_csv(args.aggregate_csv)
@@ -272,7 +281,7 @@ def main() -> None:
 
     if args.k is None:
         metrics = kmeans_sweep(Xa, args.k_min, args.k_max, args.random_state)
-        metrics_path = out_dir / "model_selection_metrics_team.csv"
+        metrics_path = out_interim / "model_selection_metrics_team.csv"
         metrics.to_csv(metrics_path, index=False)
         best = metrics.dropna(subset=["silhouette"]).sort_values(
             ["silhouette", "inertia"], ascending=[False, True]
@@ -288,13 +297,13 @@ def main() -> None:
 
     team_out = agg_df.copy()
     team_out["team_cluster"] = team_cluster
-    team_out.to_csv(out_dir / "team_clusters_kmeans.csv", index=False)
+    team_out.to_csv(out_interim / "team_clusters_kmeans.csv", index=False)
 
     match_assign = match_df[
         ["match_id", "date", "team_name", "opponent_name", "home_away"]
     ].copy()
     match_assign["style_cluster"] = match_style_cluster
-    match_assign.to_csv(out_dir / "team_match_style_clusters.csv", index=False)
+    match_assign.to_csv(out_interim / "team_match_style_clusters.csv", index=False)
 
     if metrics_path:
         print(f"Wrote {metrics_path}")
@@ -318,7 +327,7 @@ def main() -> None:
         for j, c in enumerate(cols):
             formula_lines.append(f"  w[{_short_feat(c)}] = {w[j]:.10f}")
         formula_lines.append("")
-    formula_path = out_dir / "pca_pc1_pc2_linear_formulas.txt"
+    formula_path = out_interim / "pca_pc1_pc2_linear_formulas.txt"
     formula_path.write_text("\n".join(formula_lines), encoding="utf-8")
 
     centroids_tbl = pd.DataFrame(
@@ -329,7 +338,7 @@ def main() -> None:
             "team_cluster": team_cluster,
         }
     )
-    centroids_tbl.to_csv(out_dir / "team_centroids_pca.csv", index=False)
+    centroids_tbl.to_csv(out_interim / "team_centroids_pca.csv", index=False)
 
     plot_playstyle_centroids_figure(
         XYm=XYm,
@@ -339,7 +348,7 @@ def main() -> None:
         pca=pca,
         feature_cols=cols,
         highlight_team=args.highlight_team,
-        out_path=out_dir / "fig_playstyle_centroids_and_variance.png",
+        out_path=out_figures / "fig_playstyle_centroids_and_variance.png",
     )
 
     if not args.main_figure_only:
@@ -362,7 +371,7 @@ def main() -> None:
             ax.axvline(0, color="black", linewidth=0.8)
             ax.set_title(f"Team-style cluster {ci} (scaled centroid)")
         fig2.tight_layout()
-        fig2.savefig(out_dir / "fig_team_cluster_profiles.png", dpi=150)
+        fig2.savefig(out_figures / "fig_team_cluster_profiles.png", dpi=150)
         plt.close(fig2)
 
         # --- Kairat-only variance
@@ -388,17 +397,17 @@ def main() -> None:
             ax3.set_xlabel("PC1")
             ax3.set_ylabel("PC2")
             fig3.tight_layout()
-            fig3.savefig(out_dir / "fig_kairat_match_variance.png", dpi=150)
+            fig3.savefig(out_figures / "fig_kairat_match_variance.png", dpi=150)
             plt.close(fig3)
 
-    print(f"Wrote {out_dir / 'team_clusters_kmeans.csv'}")
-    print(f"Wrote {out_dir / 'team_match_style_clusters.csv'}")
-    print(f"Wrote {out_dir / 'pca_pc1_pc2_linear_formulas.txt'}")
-    print(f"Wrote {out_dir / 'team_centroids_pca.csv'}")
-    print(f"Wrote {out_dir / 'fig_playstyle_centroids_and_variance.png'}")
+    print(f"Wrote {out_interim / 'team_clusters_kmeans.csv'}")
+    print(f"Wrote {out_interim / 'team_match_style_clusters.csv'}")
+    print(f"Wrote {out_interim / 'pca_pc1_pc2_linear_formulas.txt'}")
+    print(f"Wrote {out_interim / 'team_centroids_pca.csv'}")
+    print(f"Wrote {out_figures / 'fig_playstyle_centroids_and_variance.png'}")
     if not args.main_figure_only:
-        print(f"Wrote {out_dir / 'fig_team_cluster_profiles.png'}")
-        print(f"Wrote {out_dir / 'fig_kairat_match_variance.png'}")
+        print(f"Wrote {out_figures / 'fig_team_cluster_profiles.png'}")
+        print(f"Wrote {out_figures / 'fig_kairat_match_variance.png'}")
 
 
 if __name__ == "__main__":

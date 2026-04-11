@@ -16,8 +16,11 @@ from typing import Any
 
 import pandas as pd
 
+from .paths import PASSES_PROCESSED
+
 
 def parse_args() -> argparse.Namespace:
+    """Parse CLI for pass vs team benchmark extraction."""
     parser = argparse.ArgumentParser(
         description=(
             "Build per-player passing metrics and compare them to team averages "
@@ -51,24 +54,34 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("results/reports/player_pass_vs_team.csv"),
-        help="Output CSV path (default: results/reports/player_pass_vs_team.csv).",
+        default=PASSES_PROCESSED / "player_pass_vs_team.csv",
+        help="Output CSV path (default: data/processed/passes/).",
     )
     return parser.parse_args()
 
 
 def is_completed_pass(event: dict[str, Any]) -> bool:
-    """
-    Determine if a pass is completed in StatsBomb event schema.
+    """Whether a StatsBomb pass is completed (no ``pass.outcome``).
 
-    In StatsBomb, incomplete passes usually include pass.outcome.
-    A missing outcome is treated as completed.
+    Args:
+        event: Event dict expected to have a ``pass`` object.
+
+    Returns:
+        True if ``pass.outcome`` is absent (completed); False if an outcome is set.
     """
     pass_obj = event.get("pass", {})
     return pass_obj.get("outcome") is None
 
 
 def iter_match_events(match_json_path: Path) -> list[dict[str, Any]]:
+    """Load events from a single match JSON file (same schema as ``load_events`` elsewhere).
+
+    Args:
+        match_json_path: Path to ``{match_id}.json``.
+
+    Returns:
+        Top-level list of event dicts, or empty list if not a JSON array.
+    """
     with match_json_path.open("r", encoding="utf-8") as f:
         data = json.load(f)
     if not isinstance(data, list):
@@ -77,6 +90,17 @@ def iter_match_events(match_json_path: Path) -> list[dict[str, Any]]:
 
 
 def extract_pass_rows(events: list[dict[str, Any]], team_filter: str | None = None) -> list[dict[str, Any]]:
+    """Expand pass events to per-player attempt/completion rows.
+
+    Uses ``type.id == 30`` or ``type.name == "Pass"`` for compatibility with Open Data.
+
+    Args:
+        events: Full event list for one match.
+        team_filter: If set, keep only this ``team.name``.
+
+    Returns:
+        Rows with keys ``team``, ``player``, ``pass_attempted``, ``pass_completed``.
+    """
     rows: list[dict[str, Any]] = []
 
     for event in events:
@@ -110,6 +134,17 @@ def analyze_player_passes(
     statsbomb_column: str,
     team_filter: str | None = None,
 ) -> pd.DataFrame:
+    """Aggregate pass volume and completion vs team benchmarks across matches.
+
+    Args:
+        matches_df: Metadata rows with a StatsBomb id column.
+        events_dir: Directory containing ``{id}.json`` event files.
+        statsbomb_column: Column name for match id (filename stem).
+        team_filter: Optional ``team.name`` filter for events.
+
+    Returns:
+        Per-player table merged with team totals and ``vs_team_*`` deltas.
+    """
     all_pass_rows: list[dict[str, Any]] = []
 
     missing_files: list[str] = []
@@ -191,6 +226,7 @@ def analyze_player_passes(
 
 
 def main() -> None:
+    """CLI entry: write ``player_pass_vs_team`` style table to CSV."""
     args = parse_args()
 
     if not args.matches_csv.exists():

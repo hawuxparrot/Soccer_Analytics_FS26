@@ -7,7 +7,7 @@ Outputs raw counts plus:
 - per100actions: 100 * metric / team_actions
 
 This is intentionally simple/transparent and reuses the same definitions as
-`src/role_lineup_balance_analysis.py` for progressive passes, box touches, etc.
+`src/features/role_lineup_balance_analysis.py` for progressive passes, box touches, etc.
 """
 
 from __future__ import annotations
@@ -20,8 +20,11 @@ from typing import Any
 
 import pandas as pd
 
+from .paths import PLAYSTYLE_PROCESSED
+
 
 def parse_args() -> argparse.Namespace:
+    """Parse CLI for building the team-match playstyle feature table."""
     p = argparse.ArgumentParser(description="Extract team-match playstyle features.")
     p.add_argument(
         "--matches-csv",
@@ -44,29 +47,64 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--output",
         type=Path,
-        default=Path("results/analysis_b_playstyle/team_match_features.csv"),
-        help="Output CSV path.",
+        default=PLAYSTYLE_PROCESSED / "team_match_features.csv",
+        help="Output CSV path (default: data/processed/playstyle/).",
     )
     return p.parse_args()
 
 
 def load_events(path: Path) -> list[dict[str, Any]]:
+    """Load a StatsBomb Open Data JSON event list (one file per match).
+
+    Args:
+        path: Path to ``{match_id}.json`` containing a top-level JSON array of events.
+
+    Returns:
+        Event dicts in file order, or an empty list if the root is not a list.
+    """
     with path.open("r", encoding="utf-8") as f:
         data = json.load(f)
     return data if isinstance(data, list) else []
 
 
 def event_time_minutes(e: dict[str, Any]) -> float:
+    """Clock time of an event in minutes from kickoff (StatsBomb ``minute`` + ``second``).
+
+    Args:
+        e: Single event dict.
+
+    Returns:
+        Floating-point minutes (e.g. 45.5 for 45:30).
+    """
     return float(e.get("minute", 0)) + float(e.get("second", 0)) / 60.0
 
 
 def match_duration_minutes(events: list[dict[str, Any]]) -> float:
+    """Latest event time in the match, used as a crude match-length proxy.
+
+    Args:
+        events: Full event list for one match.
+
+    Returns:
+        Maximum ``event_time_minutes`` over events, or ``90.0`` if empty.
+    """
     if not events:
         return 90.0
     return max(event_time_minutes(e) for e in events)
 
 
 def in_either_penalty_box(loc: list[float] | None) -> bool:
+    """True if ``location`` is inside either penalty area (120×80m pitch model).
+
+    Uses StatsBomb metres: attacking box ``x >= 102``, defending ``x <= 18``,
+    with ``y`` restricted to the goal mouth strip [18, 62].
+
+    Args:
+        loc: ``event['location']`` as ``[x, y]`` or None.
+
+    Returns:
+        Whether the point lies in either penalty box.
+    """
     if not loc or len(loc) < 2:
         return False
     x, y = float(loc[0]), float(loc[1])
@@ -76,6 +114,14 @@ def in_either_penalty_box(loc: list[float] | None) -> bool:
 
 
 def is_progressive_pass(event: dict[str, Any]) -> bool:
+    """StatsBomb-style progressive pass: forward move of at least 10 m toward the goal line.
+
+    Args:
+        event: Event with ``type.name == "Pass"``, ``location``, and ``pass.end_location``.
+
+    Returns:
+        True if horizontal delta-x toward higher ``x`` is at least 10 (metres).
+    """
     loc = event.get("location")
     if not loc or len(loc) < 2:
         return False
@@ -87,6 +133,14 @@ def is_progressive_pass(event: dict[str, Any]) -> bool:
 
 
 def is_progressive_carry(event: dict[str, Any]) -> bool:
+    """Same 10 m forward threshold as ``is_progressive_pass``, for carry end locations.
+
+    Args:
+        event: Event with ``type.name == "Carry"``.
+
+    Returns:
+        True if carry advances the ball by at least 10 m in ``x``.
+    """
     loc = event.get("location")
     if not loc or len(loc) < 2:
         return False
@@ -98,11 +152,27 @@ def is_progressive_carry(event: dict[str, Any]) -> bool:
 
 
 def is_completed_pass(event: dict[str, Any]) -> bool:
+    """Completed pass: no ``pass.outcome`` (StatsBomb omits outcome for successful passes).
+
+    Args:
+        event: Pass event dict.
+
+    Returns:
+        True if the pass is treated as completed.
+    """
     p = event.get("pass") or {}
     return p.get("outcome") is None
 
 
 def is_tackle_duel(event: dict[str, Any]) -> bool:
+    """Duel event with ``duel.type.name == "Tackle"`` (ground duels).
+
+    Args:
+        event: StatsBomb event dict.
+
+    Returns:
+        True if classified as a tackle duel.
+    """
     if (event.get("type") or {}).get("name") != "Duel":
         return False
     duel = event.get("duel") or {}
@@ -111,11 +181,26 @@ def is_tackle_duel(event: dict[str, Any]) -> bool:
 
 
 def is_on_ball_action(event_type: str) -> bool:
-    # Simple, robust proxy. Keep aligned across teams.
+    """Rough proxy for on-ball volume used in ``per100actions`` denominators.
+
+    Args:
+        event_type: ``type.name`` string from a StatsBomb event.
+
+    Returns:
+        True for Pass, Carry, Shot, or Dribble.
+    """
     return event_type in {"Pass", "Carry", "Shot", "Dribble"}
 
 
 def final_third_entry_from_pass(event: dict[str, Any]) -> bool:
+    """Pass that moves the ball from outside to inside the attacking third (``x >= 80``).
+
+    Args:
+        event: Pass event with start and end locations.
+
+    Returns:
+        True if start ``x < 80`` and end ``x >= 80`` (metres).
+    """
     loc = event.get("location")
     if not loc or len(loc) < 2:
         return False
@@ -127,6 +212,14 @@ def final_third_entry_from_pass(event: dict[str, Any]) -> bool:
 
 
 def final_third_entry_from_carry(event: dict[str, Any]) -> bool:
+    """Carry-based final-third entry (same ``x`` threshold as pass version).
+
+    Args:
+        event: Carry event.
+
+    Returns:
+        True if the carry enters the attacking third from before ``x == 80``.
+    """
     loc = event.get("location")
     if not loc or len(loc) < 2:
         return False
@@ -138,6 +231,14 @@ def final_third_entry_from_carry(event: dict[str, Any]) -> bool:
 
 
 def mean_start_x(values: list[float]) -> float | None:
+    """Arithmetic mean of a list of pitch x-coordinates.
+
+    Args:
+        values: Sequence of ``x`` positions in metres.
+
+    Returns:
+        Mean, or None if ``values`` is empty.
+    """
     if not values:
         return None
     return float(sum(values) / len(values))
@@ -145,6 +246,11 @@ def mean_start_x(values: list[float]) -> float | None:
 
 @dataclass
 class TeamMatchAgg:
+    """Mutable accumulator for one team's counts within a single match event list.
+
+    ``mean_start_x_actions`` is updated from pass and carry start locations only.
+    """
+
     pass_attempts: int = 0
     pass_completed: int = 0
     progressive_passes: int = 0
@@ -163,18 +269,32 @@ class TeamMatchAgg:
     team_actions: int = 0
 
     def add_start_x(self, loc: list[float] | None) -> None:
+        """Add start ``x`` from a pass or carry location to the running mean."""
         if not loc or len(loc) < 2:
             return
         self.mean_start_x_actions_sum += float(loc[0])
         self.mean_start_x_actions_n += 1
 
     def mean_start_x_actions(self) -> float | None:
+        """Mean start ``x`` over passes and carries that contributed via ``add_start_x``."""
         if self.mean_start_x_actions_n == 0:
             return None
         return self.mean_start_x_actions_sum / self.mean_start_x_actions_n
 
 
 def aggregate_team_match(events: list[dict[str, Any]], team_name: str) -> TeamMatchAgg:
+    """Count team-level metrics from StatsBomb events for ``team_name``.
+
+    Filters ``event['team']['name']``; uses the same event-type rules as the
+    per-90 / per-100-actions feature columns in the exported CSV.
+
+    Args:
+        events: Full match event array (JSON list).
+        team_name: Exact string match to ``team.name`` on each event.
+
+    Returns:
+        ``TeamMatchAgg`` with raw counts for rate computation.
+    """
     agg = TeamMatchAgg()
 
     for e in events:
@@ -229,18 +349,34 @@ def aggregate_team_match(events: list[dict[str, Any]], team_name: str) -> TeamMa
 
 
 def team_minutes_proxy(events: list[dict[str, Any]]) -> float:
-    # Team-match minutes proxy: match length in minutes.
-    # (Later: could incorporate actual stoppage time by period if needed.)
+    """Minutes available for per-90 denominators (max event time, else 90).
+
+    Args:
+        events: Full match event list.
+
+    Returns:
+        ``match_duration_minutes`` or 90.0 if that is zero.
+    """
     return match_duration_minutes(events) or 90.0
 
 
 def safe_rate(numer: float, denom: float) -> float | None:
+    """Division guard for completion rates.
+
+    Args:
+        numer: Numerator.
+        denom: Denominator.
+
+    Returns:
+        ``numer / denom``, or None if ``denom <= 0``.
+    """
     if denom <= 0:
         return None
     return numer / denom
 
 
 def main() -> None:
+    """Build ``team_match_features.csv`` (one row per team per match) from StatsBomb JSON."""
     args = parse_args()
     if not args.matches_csv.exists():
         raise FileNotFoundError(f"Matches CSV not found: {args.matches_csv}")

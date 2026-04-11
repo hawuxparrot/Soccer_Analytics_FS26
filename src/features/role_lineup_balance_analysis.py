@@ -27,11 +27,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from .paths import ROLE_LINEUP_FIGURES, ROLE_LINEUP_PROCESSED
+
 
 def parse_args() -> argparse.Namespace:
-    """
-    Parses and defines defaults for command line arguments.
-    """
+    """Define CLI for positional balance analysis (matches CSV + event JSON directory)."""
     p = argparse.ArgumentParser(
         description="Analysis A: player per-90 metrics and basic visualizations (StatsBomb JSON)."
     )
@@ -60,10 +60,13 @@ def parse_args() -> argparse.Namespace:
         help='Team name as in CSV and event["team"]["name"] (default: Kairat).',
     )
     p.add_argument(
-        "--output-dir",
-        type=Path,
-        default=Path("results/role_lineup_balance"),
-        help="Directory for CSV and PNG outputs (default: results/role_lineup_balance).",
+        "--segment",
+        type=str,
+        default="",
+        help=(
+            "Optional subfolder under data/processed/role_lineup/ and "
+            "results/figures/role_lineup_balance/ (e.g. starters_mins_ge_30)."
+        ),
     )
     p.add_argument(
         "--min-minutes",
@@ -87,22 +90,40 @@ def parse_args() -> argparse.Namespace:
 
 
 def load_events(path: Path) -> list[dict[str, Any]]:
+    """Load a StatsBomb Open Data JSON file as a list of events.
+
+    Args:
+        path: Path to ``{match_id}.json``.
+
+    Returns:
+        Top-level JSON array of event dicts, or empty list if invalid.
+    """
     with path.open("r", encoding="utf-8") as f:
         data = json.load(f)
     return data if isinstance(data, list) else []
 
 
 def event_time_minutes(e: dict[str, Any]) -> float:
+    """Elapsed match minutes for one event (``minute`` + ``second``/60)."""
     return float(e.get("minute", 0)) + float(e.get("second", 0)) / 60.0
 
 
 def match_duration_minutes(events: list[dict[str, Any]]) -> float:
+    """Latest event time in the match (proxy for full-time minutes)."""
     if not events:
         return 90.0
     return max(event_time_minutes(e) for e in events)
 
 
 def position_to_line(position_name: str | None) -> str:
+    """Map a StatsBomb position label to a coarse line (Def / Mid / Fwd / GK).
+
+    Args:
+        position_name: ``position.name`` string from lineup or events, or None.
+
+    Returns:
+        One of ``"Def"``, ``"Mid"``, ``"Fwd"``, ``"GK"``, ``"Unknown"``.
+    """
     if not position_name:
         return "Unknown"
     p = position_name.lower()
@@ -124,9 +145,16 @@ def position_to_line(position_name: str | None) -> str:
 def playing_time_and_positions_one_match(
     events: list[dict[str, Any]], team_name: str
 ) -> tuple[dict[str, float], list[tuple[str, str]]]:
-    """
-    Returns minutes per player for this match, and list of (player_name, position_name)
-    from Starting XI lineup and from any event carrying position.
+    """Estimate minutes played per player from Starting XI + Substitution events.
+
+    Args:
+        events: Full StatsBomb event list for the match.
+        team_name: Team to filter (``team.name``).
+
+    Returns:
+        ``minutes``: player -> minutes in this match.
+        ``position_rows``: ``(player_name, position_name)`` from lineup and
+        from any event with ``position`` (used for mode position labels).
     """
     end_m = match_duration_minutes(events)
     starters: list[dict[str, Any]] = []
@@ -192,6 +220,7 @@ def playing_time_and_positions_one_match(
 
 
 def in_either_penalty_box(loc: list[float] | None) -> bool:
+    """Penalty-area membership in metres (same geometry as playstyle script)."""
     if not loc or len(loc) < 2:
         return False
     x, y = float(loc[0]), float(loc[1])
@@ -201,6 +230,7 @@ def in_either_penalty_box(loc: list[float] | None) -> bool:
 
 
 def is_progressive_pass(event: dict[str, Any]) -> bool:
+    """Forward pass with ``Δx >= 10`` m between ``location`` and ``pass.end_location``."""
     loc = event.get("location")
     if not loc or len(loc) < 2:
         return False
@@ -212,6 +242,7 @@ def is_progressive_pass(event: dict[str, Any]) -> bool:
 
 
 def is_tackle_duel(event: dict[str, Any]) -> bool:
+    """``Duel`` event with ``duel.type.name == "Tackle"``."""
     if (event.get("type") or {}).get("name") != "Duel":
         return False
     duel = event.get("duel") or {}
@@ -222,7 +253,15 @@ def is_tackle_duel(event: dict[str, Any]) -> bool:
 def aggregate_event_metrics(
     events: list[dict[str, Any]], team_name: str
 ) -> dict[str, dict[str, int]]:
-    """Per-player raw counts of above events for ONE match."""
+    """Per-player raw action counts for one match (passes, pressures, box touches, etc.).
+
+    Args:
+        events: Full event list.
+        team_name: Filter for ``team.name``.
+
+    Returns:
+        Nested dict ``player_name -> {metric_key -> count}`` for downstream per-90.
+    """
     counts: dict[str, dict[str, int]] = defaultdict(
         lambda: defaultdict(int)
     )
@@ -269,6 +308,14 @@ def aggregate_event_metrics(
 
 
 def mode_position(position_pairs: list[tuple[str, str]]) -> dict[str, str]:
+    """Most common StatsBomb position label per player across observations.
+
+    Args:
+        position_pairs: Repeated ``(player, position.name)`` pairs.
+
+    Returns:
+        Mapping ``player -> mode position string``.
+    """
     by_player: dict[str, list[str]] = defaultdict(list)
     for name, pos in position_pairs:
         if pos:
@@ -285,6 +332,18 @@ def run_analysis(
     statsbomb_column: str,
     team_name: str,
 ) -> tuple[pd.DataFrame, list[str]]:
+    """Aggregate positional balance metrics for ``team_name`` across all matches in ``matches_df``.
+
+    Args:
+        matches_df: Rows with a StatsBomb id column pointing to ``events_dir/{id}.json``.
+        events_dir: Folder with one JSON file per match id.
+        statsbomb_column: Column name holding match id (file stem).
+        team_name: Exact ``team.name`` string as in events.
+
+    Returns:
+        ``df``: per-player table with raw counts and ``*_per90`` columns.
+        ``missing``: filenames that were not found under ``events_dir``.
+    """
     total_minutes: dict[str, float] = defaultdict(float)
     total_counts: dict[str, dict[str, int]] = defaultdict(
         lambda: defaultdict(int)
@@ -367,6 +426,12 @@ def run_analysis(
 
 
 def plot_minutes_by_line(df: pd.DataFrame, out: Path) -> None:
+    """Bar chart of total minutes summed by coarse line (Def/Mid/Fwd/GK).
+
+    Args:
+        df: Output of ``run_analysis`` (must include ``line`` and ``minutes``).
+        out: PNG path to write.
+    """
     sub = df[df["minutes"] > 0].copy()
     if sub.empty:
         return
@@ -386,14 +451,29 @@ def plot_minutes_by_line(df: pd.DataFrame, out: Path) -> None:
 
 
 def minutes_window_caption(min_m: float, max_m: float | None) -> str:
-    """Human-readable minutes filter for chart titles."""
+    """Human-readable minutes filter for chart titles.
+
+    Args:
+        min_m: Lower minute bound for figure filtering.
+        max_m: Upper bound, or None for no upper cap.
+
+    Returns:
+        Short caption string for plot titles.
+    """
     if max_m is None:
         return f"≥ {min_m:g} min played"
     return f"{min_m:g}–{max_m:g} min played"
 
 
 def _player_axis_label(row: pd.Series) -> str:
-    """StatsBomb position when available, else coarse line (Def/Mid/Fwd/GK)."""
+    """Label like ``Name (Position)`` for horizontal bar charts.
+
+    Args:
+        row: One row with ``player``, ``position_mode``, ``line``.
+
+    Returns:
+        Axis label string.
+    """
     pos = row.get("position_mode")
     if isinstance(pos, str) and pos.strip():
         role = pos.strip()
@@ -411,6 +491,17 @@ def plot_top_per90(
     max_minutes: float | None,
     top_n: int,
 ) -> None:
+    """Horizontal bar chart of top ``top_n`` players by a ``*_per90`` column.
+
+    Args:
+        df: Per-player summary (``run_analysis`` output).
+        metric_col: Column name such as ``pass_per90``.
+        title: Figure title.
+        out: PNG output path.
+        min_minutes: Minimum minutes to include a player.
+        max_minutes: Optional maximum minutes (e.g. subs only).
+        top_n: Number of players to show.
+    """
     mask = (df["minutes"] >= min_minutes) & (df[metric_col] > 0)
     if max_minutes is not None:
         mask &= df["minutes"] <= max_minutes
@@ -438,6 +529,7 @@ def plot_top_per90(
 
 
 def main() -> None:
+    """CLI: write ``player_per90_summary.csv`` and bar charts under processed + figures dirs."""
     args = parse_args()
 
     if args.max_minutes is not None and args.max_minutes < args.min_minutes:
@@ -473,11 +565,16 @@ def main() -> None:
         args.team,
     )
 
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    csv_path = args.output_dir / "player_per90_summary.csv"
+    seg = (args.segment or "").strip().strip("/")
+    processed_dir = ROLE_LINEUP_PROCESSED
+    fig_dir = ROLE_LINEUP_FIGURES
+    if seg:
+        processed_dir = processed_dir / seg
+        fig_dir = fig_dir / seg
+    processed_dir.mkdir(parents=True, exist_ok=True)
+    fig_dir.mkdir(parents=True, exist_ok=True)
+    csv_path = processed_dir / "player_per90_summary.csv"
     df.to_csv(csv_path, index=False)
-
-    fig_dir = args.output_dir
     mw = minutes_window_caption(args.min_minutes, args.max_minutes)
     plot_minutes_by_line(df, fig_dir / "fig_minutes_by_line.png")
     plot_top_per90(

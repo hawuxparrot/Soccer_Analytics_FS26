@@ -13,19 +13,22 @@ from typing import Any
 
 import pandas as pd
 
+from .paths import PLAYSTYLE_PROCESSED
+
 
 def parse_args() -> argparse.Namespace:
+    """Parse CLI arguments for team-level aggregation."""
     p = argparse.ArgumentParser(description="Aggregate team-match features to team-level rows.")
     p.add_argument(
         "--input",
         type=Path,
-        default=Path("results/analysis_b_playstyle/team_match_features.csv"),
-        help="Output from team_playstyle_features.py",
+        default=PLAYSTYLE_PROCESSED / "team_match_features.csv",
+        help="Output from features.team_playstyle_features",
     )
     p.add_argument(
         "--output",
         type=Path,
-        default=Path("results/analysis_b_playstyle/team_aggregate_features.csv"),
+        default=PLAYSTYLE_PROCESSED / "team_aggregate_features.csv",
         help="One row per team_name.",
     )
     return p.parse_args()
@@ -49,6 +52,7 @@ COUNT_COLS = [
 
 
 def main() -> None:
+    """Aggregate ``team_match_features.csv`` to one row per ``team_name`` with recomputed rates."""
     args = parse_args()
     if not args.input.exists():
         raise FileNotFoundError(args.input)

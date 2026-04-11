@@ -25,10 +25,14 @@ where you will also find the slides from the lectures.
 ### Analysis 1
 
 ### Analysis 2
-Clusters teams based on playstyle feature vector (includes basically every not-really-advanced-stat out there, could add these but they are a pain to implement). 
-generate results by running
-```python src/team_playstyle_combined_viz.py --per100actions``` for clustering per 100 actions (normalizes by number of actions), or
-```python src/team_playstyle_combined_viz.py --per90``` for clustering per 90 minutes (tracks total number of actions per match)
+Clusters teams based on playstyle feature vector (includes basically every not-really-advanced-stat out there, could add these but they are a pain to implement).
+
+**Per-90 pipeline (team PCA + DBSCAN + Kairat attribution):** from the repo root run `python analyses/02/run_analysis2_per90.py` (sets `PYTHONPATH` for you). Default tag is `per90_mins` (matches `docs/analysis2.md` figure paths). Use `--skip-*` flags to rerun only part of the chain.
+
+**Manual steps** (with `PYTHONPATH=src` or `pip install -e .`):
+
+- `python -m features.team_playstyle_features` then `python -m features.team_playstyle_aggregate` build `data/processed/playstyle/`.
+- `python -m visualization.team_playstyle_combined_viz --feature-set per100actions --output-tag per100actions` (or `--feature-set per90 --output-tag <tag>`) writes clustering tables under `data/interim/playstyle/<tag>/` and figures under `results/figures/analysis_b_playstyle/<tag>/`.
 
 #### Summary of Findings:
 Clear similarity of Kairat with other "underdog" teams in CL. We have Man City at one end, which we can interpret as representing dominant, possession-based play focusing on breaking down weaker opposition. At the other we have small teams with less financial resources and therefore few if any superstars and quality players. A notable outlier is Atletico Madrid (lol), who play very similar to Kairat and other underdog teams despite being a well-funded and successful club. (Note: they are known for playing defensively and countering)

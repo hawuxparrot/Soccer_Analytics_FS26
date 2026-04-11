@@ -226,7 +226,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
-<<<<<<< HEAD
 
 # OS-generated files
 # macOS
@@ -245,7 +244,3 @@ desktop.ini
 *.lnk
 
 .gitignore_local
-=======
-.pdf
-.DS_Store
->>>>>>> 2dd8efa (hopefully final version of analysis 2)
