@@ -29,6 +29,8 @@ Clusters teams based on playstyle feature vector (includes basically every not-r
 
 **Per-90 pipeline (team PCA + DBSCAN + Kairat attribution + player PCA overlay):** from the repo root run `python analyses/02/run_analysis2_per90.py` (sets `PYTHONPATH` for you). Default tag is `per90_mins` (matches `docs/analysis2.md` figure paths). This also writes `fig_kairat_players_on_team_pca.png` (top 15 players by minutes on the same PCA as the team centroid). Use `--skip-*` flags to rerun only part of the chain.
 
+**GitLab-style snippets:** see `deliverables/analysis2/README.md` — flat scripts in `deliverables/analysis2/` that import each other; outputs default next to those scripts.
+
 **Manual steps** (with `PYTHONPATH=src` or `pip install -e .`):
 
 - `python -m features.team_playstyle_features` then `python -m features.team_playstyle_aggregate` build `data/processed/playstyle/`.

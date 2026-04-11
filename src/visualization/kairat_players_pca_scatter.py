@@ -1,12 +1,12 @@
 """
 Project Kairat players' season-average playstyle vectors onto the same PCA as
-``fig_playstyle_centroids_and_variance`` (per-90 feature set).
+fig_playstyle_centroids_and_variance (per-90 feature set).
 
 Player rows are in *individual* per-90 units; team rows are *team totals* per
 team-minute. Before applying the same StandardScaler + PCA transform as for
-team-match rows, additive ``*_per90`` / ``*_per100actions`` features are
+team-match rows, additive *_per90 / *_per100actions features are
 multiplied by a team-vs-player scale (default 11) so magnitudes are comparable
-to team-level vectors. ``pass_completion_rate`` and ``mean_start_x_actions``
+to team-level vectors. pass_completion_rate and mean_start_x_actions
 are left on the same scale as team data (factor 1).
 
 Shows only the Kairat team centroid (ringed) plus the top-N players by minutes
