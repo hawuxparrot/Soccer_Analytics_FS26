@@ -1,0 +1,89 @@
+match_id,date,team_name,opponent_name,home_away,team_actions
+4028833,2025-09-16,PSV,Union Saint-Gilloise,home,0
+4028834,2025-09-16,Qarabag,Benfica,away,0
+4028835,2025-09-16,Dortmund,Juventus,away,0
+4028841,2025-09-17,Olympiacos Piraeus,Pafos,home,0
+4028839,2025-09-17,Internazionale,Ajax,away,0
+4028831,2025-09-17,Bayern München,Chelsea,home,0
+4028842,2025-09-17,PSG,Atalanta,home,0
+4028844,2025-09-18,Monaco,Club Brugge,away,0
+4028845,2025-09-18,København,Leverkusen,home,0
+4028845,2025-09-18,Leverkusen,København,away,0
+4028843,2025-09-18,Frankfurt,Galatasaray,home,0
+4028887,2025-09-30,Frankfurt,Atlético Madrid,away,0
+4028883,2025-09-30,Internazionale,Slavia Praha,home,0
+4028889,2025-09-30,Bayern München,Pafos,away,0
+4028891,2025-10-01,Qarabag,København,home,0
+4028891,2025-10-01,København,Qarabag,away,0
+4028892,2025-10-01,Olympiacos Piraeus,Arsenal,away,0
+4028893,2025-10-01,PSG,Barcelona,away,0
+4028895,2025-10-01,Dortmund,Athletic Club,home,0
+4028894,2025-10-01,Leverkusen,PSV,home,0
+4028894,2025-10-01,PSV,Leverkusen,away,0
+4028896,2025-10-01,Monaco,Manchester City,home,0
+4028898,2025-10-21,Olympiacos Piraeus,Barcelona,away,0
+4028905,2025-10-21,København,Dortmund,home,0
+4028905,2025-10-21,Dortmund,København,away,0
+4028904,2025-10-21,Leverkusen,PSG,home,0
+4028904,2025-10-21,PSG,Leverkusen,away,0
+4028900,2025-10-21,PSV,Napoli,home,0
+4028902,2025-10-21,Internazionale,Union Saint-Gilloise,away,0
+4028914,2025-10-22,Qarabag,Athletic Club,away,0
+4028910,2025-10-22,Bayern München,Club Brugge,home,0
+4028912,2025-10-22,Frankfurt,Liverpool,home,0
+4028913,2025-10-22,Monaco,Tottenham Hotspur,home,0
+4028923,2025-11-04,Frankfurt,Napoli,away,0
+4028917,2025-11-04,Monaco,Bodø / Glimt,away,0
+4028919,2025-11-04,Olympiacos Piraeus,PSV,home,0
+4028919,2025-11-04,PSV,Olympiacos Piraeus,away,0
+4028925,2025-11-04,PSG,Bayern München,home,0
+4028925,2025-11-04,Bayern München,PSG,away,0
+4028921,2025-11-04,København,Tottenham Hotspur,away,0
+4031818,2025-11-05,Qarabag,Chelsea,home,0
+4028926,2025-11-05,Leverkusen,Benfica,away,0
+4028932,2025-11-05,Internazionale,Kairat,home,0
+4028930,2025-11-05,Dortmund,Manchester City,away,0
+4028817,2025-11-25,Dortmund,Villarreal,home,0
+4028818,2025-11-25,Leverkusen,Manchester City,away,0
+4028820,2025-11-25,Qarabag,Napoli,away,0
+4028822,2025-11-26,København,Kairat,home,0
+4028823,2025-11-26,Monaco,Pafos,away,0
+4028824,2025-11-26,Bayern München,Arsenal,away,0
+4028825,2025-11-26,Internazionale,Atlético Madrid,away,0
+4028826,2025-11-26,Frankfurt,Atalanta,home,0
+4028827,2025-11-26,PSV,Liverpool,away,0
+4028828,2025-11-26,Olympiacos Piraeus,Real Madrid,home,0
+4028829,2025-11-26,PSG,Tottenham Hotspur,home,0
+4028936,2025-12-09,Olympiacos Piraeus,Kairat,away,0
+4028937,2025-12-09,Bayern München,Sporting CP,home,0
+4028938,2025-12-09,Frankfurt,Barcelona,away,0
+4028939,2025-12-09,Internazionale,Liverpool,home,0
+4028942,2025-12-09,Monaco,Galatasaray,home,0
+4028935,2025-12-09,PSV,Atlético Madrid,home,0
+4028947,2025-12-10,Qarabag,Ajax,home,0
+4028946,2025-12-10,København,Villarreal,away,0
+4028950,2025-12-10,PSG,Athletic Club,away,0
+4028943,2025-12-10,Dortmund,Bodø / Glimt,home,0
+4028945,2025-12-10,Leverkusen,Newcastle United,home,0
+4028960,2026-01-20,Internazionale,Arsenal,home,0
+4028957,2026-01-20,København,Napoli,home,0
+4028959,2026-01-20,Olympiacos Piraeus,Leverkusen,home,0
+4028959,2026-01-20,Leverkusen,Olympiacos Piraeus,away,0
+4028955,2026-01-20,Monaco,Real Madrid,away,0
+4028956,2026-01-20,PSG,Sporting CP,away,0
+4028952,2026-01-20,Dortmund,Tottenham Hotspur,away,0
+4028969,2026-01-21,Qarabag,Frankfurt,home,0
+4028969,2026-01-21,Frankfurt,Qarabag,away,0
+4028967,2026-01-21,Bayern München,Union Saint-Gilloise,home,0
+4028968,2026-01-21,PSV,Newcastle United,away,0
+4028972,2026-01-28,Olympiacos Piraeus,Ajax,away,0
+4028983,2026-01-28,København,Barcelona,away,0
+4028987,2026-01-28,Dortmund,Internazionale,home,0
+4028987,2026-01-28,Internazionale,Dortmund,away,0
+4028980,2026-01-28,Frankfurt,Tottenham Hotspur,home,0
+4028974,2026-01-28,Leverkusen,Villarreal,home,0
+4028984,2026-01-28,Qarabag,Liverpool,away,0
+4028982,2026-01-28,Monaco,Juventus,home,0
+4028981,2026-01-28,PSG,Newcastle United,home,0
+4028975,2026-01-28,PSV,Bayern München,home,0
+4028975,2026-01-28,Bayern München,PSV,away,0

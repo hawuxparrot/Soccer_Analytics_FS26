@@ -1,0 +1,24 @@
+{
+  "base_explained_variance_ratio": [
+    0.4146987425525529,
+    0.14734791857296536
+  ],
+  "boot_explained_variance_ratio_mean": [
+    0.4151834542504561,
+    0.15149591818310826
+  ],
+  "boot_explained_variance_ratio_std": [
+    0.024076325166653593,
+    0.01435300829122485
+  ],
+  "boot_loading_corr_mean": [
+    0.9928093110815763,
+    0.9561721569036034
+  ],
+  "boot_loading_corr_std": [
+    0.004975077384744097,
+    0.0884028817027748
+  ],
+  "n_boot": 200,
+  "n_fit": 200
+}
