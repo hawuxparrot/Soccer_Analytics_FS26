@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Compute manual Dominance × Verticality components per team-match row and fit FA (Option B).
 
@@ -20,7 +19,7 @@ from typing import Any, Iterable
 
 import numpy as np
 import pandas as pd
-from sklearn.decomposition import FactorAnalysis
+from sklearn.decomposition import FactorAnalysis, PCA
 import unicodedata
 
 
@@ -295,7 +294,7 @@ def compute_team_match_rows(match_id: str, date: str | None, utc: str | None, ho
                 last_pass_id = eid
 
     # build per-team accumulators
-    # Map expected team names to actual event team names for counting.
+    # map expected team names to actual event team names for counting.
     actual_teams = sorted({(e.get("team") or {}).get("name") for e in events if (e.get("team") or {}).get("name")})
     actual_home, actual_away = _map_expected_to_actual(home, away, actual_teams)
     # store expected names in output, but count events using actual names
@@ -496,6 +495,46 @@ def fit_fa_1factor(Z: np.ndarray, random_state: int) -> tuple[FactorAnalysis, np
     return fa, scores
 
 
+def fa_variance_explained(fa: FactorAnalysis, Z: np.ndarray, cols: list[str]) -> dict[str, Any]:
+    """Variance explained by a 1-factor FA on z-scored team-match components."""
+    loadings = fa.components_[0].astype(float)
+    noise = fa.noise_variance_.astype(float)
+    scores = fa.transform(Z).reshape(-1)
+    z_hat = np.outer(scores, loadings)
+    resid = Z - z_hat
+    ss_tot = float(np.sum(Z**2))
+    ss_res = float(np.sum(resid**2))
+    communalities = loadings**2
+    return {
+        "n_obs": int(Z.shape[0]),
+        "n_components": len(cols),
+        "mean_communality": float(np.mean(communalities)),
+        "total_variance_explained_ratio": float(np.sum(communalities) / len(cols)),
+        "reconstruction_r2": float(1.0 - ss_res / ss_tot) if ss_tot > 0 else 0.0,
+        "per_variable": {
+            cols[i]: {
+                "loading": float(loadings[i]),
+                "communality": float(communalities[i]),
+                "noise_variance": float(noise[i]),
+            }
+            for i in range(len(cols))
+        },
+    }
+
+
+def pca_benchmark(Z: np.ndarray, n_components: int) -> dict[str, float]:
+    """PCA on the same z-scored matrix (data-driven upper bound for k components)."""
+    k = min(int(n_components), Z.shape[1], Z.shape[0])
+    pca = PCA(n_components=k, random_state=0)
+    pca.fit(Z)
+    evr = pca.explained_variance_ratio_.astype(float).tolist()
+    return {
+        "n_components": k,
+        "explained_variance_ratio": evr,
+        "cumulative_explained_variance_ratio": float(np.sum(evr)),
+    }
+
+
 def main() -> None:
     args = parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -529,7 +568,7 @@ def main() -> None:
     if df.empty:
         raise ValueError("No team-match rows produced.")
 
-    # Define component sets
+    # define component sets
     dominance_cols = [
         "actions_share",
         "field_tilt",
@@ -601,6 +640,64 @@ def main() -> None:
     (args.out_dir / "fa_model_verticality.json").write_text(
         json.dumps(_fa_model_json(ver_fa, verticality_cols, mu_ver, sd_ver), indent=2, sort_keys=True),
         encoding="utf-8",
+    )
+
+    dom_ve = fa_variance_explained(dom_fa, domZ, dominance_cols)
+    ver_ve = fa_variance_explained(ver_fa, verZ, verticality_cols)
+    allZ = np.hstack([domZ, verZ])
+    all_cols = dominance_cols + verticality_cols
+    z_hat_all = np.hstack(
+        [
+            np.outer(dom_scores, dom_fa.components_[0]),
+            np.outer(ver_scores, ver_fa.components_[0]),
+        ]
+    )
+    ss_tot_all = float(np.sum(allZ**2))
+    ss_res_all = float(np.sum((allZ - z_hat_all) ** 2))
+    variance_report = {
+        "method": "1-factor FA per hand-defined axis (z-scored components)",
+        "dominance_axis": dom_ve,
+        "verticality_axis": ver_ve,
+        "combined_2d_map": {
+            "n_obs": int(allZ.shape[0]),
+            "n_components": len(all_cols),
+            "reconstruction_r2": float(1.0 - ss_res_all / ss_tot_all) if ss_tot_all > 0 else 0.0,
+            "mean_communality": float(
+                (dom_ve["mean_communality"] * len(dominance_cols) + ver_ve["mean_communality"] * len(verticality_cols))
+                / len(all_cols)
+            ),
+            "total_variance_explained_ratio": float(
+                (dom_ve["total_variance_explained_ratio"] * len(dominance_cols)
+                 + ver_ve["total_variance_explained_ratio"] * len(verticality_cols))
+                / len(all_cols)
+            ),
+        },
+        "pca_benchmark_same_features": {
+            "dominance_pc1": pca_benchmark(domZ, 1),
+            "verticality_pc1": pca_benchmark(verZ, 1),
+            "all_components_pc1_pc2": pca_benchmark(allZ, 2),
+            "all_components_pc1": pca_benchmark(allZ, 1),
+        },
+        "fa_vs_pca_pc1_correlation": {
+            "dominance": float(np.corrcoef(dom_scores, PCA(1, random_state=0).fit_transform(domZ).ravel())[0, 1]),
+            "verticality": float(np.corrcoef(ver_scores, PCA(1, random_state=0).fit_transform(verZ).ravel())[0, 1]),
+        },
+    }
+    (args.out_dir / "fa_variance_explained.json").write_text(
+        json.dumps(variance_report, indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
+    c2 = variance_report["combined_2d_map"]
+    pca2 = variance_report["pca_benchmark_same_features"]["all_components_pc1_pc2"]
+    print(
+        f"Variance explained — dominance FA: {dom_ve['total_variance_explained_ratio']:.1%} "
+        f"(R²={dom_ve['reconstruction_r2']:.3f}); "
+        f"verticality FA: {ver_ve['total_variance_explained_ratio']:.1%} "
+        f"(R²={ver_ve['reconstruction_r2']:.3f}); "
+        f"combined 2D: {c2['total_variance_explained_ratio']:.1%} "
+        f"(R²={c2['reconstruction_r2']:.3f}); "
+        f"PCA(PC1+PC2) on same 14 features: {pca2['cumulative_explained_variance_ratio']:.1%}",
+        flush=True,
     )
 
     if missing:

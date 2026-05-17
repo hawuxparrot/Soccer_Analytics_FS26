@@ -1,0 +1,133 @@
+{
+  "combined_2d_map": {
+    "mean_communality": 0.44382368161181923,
+    "n_components": 14,
+    "n_obs": 288,
+    "reconstruction_r2": 0.4656383628099944,
+    "total_variance_explained_ratio": 0.44382368161181923
+  },
+  "dominance_axis": {
+    "mean_communality": 0.515761506929362,
+    "n_components": 7,
+    "n_obs": 288,
+    "per_variable": {
+      "actions_share": {
+        "communality": 0.8047104825488846,
+        "loading": 0.8970565659694402,
+        "noise_variance": 0.1950639705673206
+      },
+      "avg_sequence_duration_sec": {
+        "communality": 0.02855572372413542,
+        "loading": 0.1689843889953608,
+        "noise_variance": 0.6658726662453718
+      },
+      "deep_completions_per90": {
+        "communality": 0.6695287929472822,
+        "loading": 0.8182473910421482,
+        "noise_variance": 0.3304553297981345
+      },
+      "field_tilt": {
+        "communality": 0.9497559854143759,
+        "loading": 0.9745542496004909,
+        "noise_variance": 0.05062387811102809
+      },
+      "pass_completion_rate": {
+        "communality": 0.3895427543600802,
+        "loading": 0.6241336029730175,
+        "noise_variance": 0.6101744091932186
+      },
+      "ppda_pressing": {
+        "communality": 0.34431101111430296,
+        "loading": 0.5867802068187908,
+        "noise_variance": 0.6556085986228128
+      },
+      "zone14_touches_per90": {
+        "communality": 0.4239257983964722,
+        "loading": 0.6510958442475825,
+        "noise_variance": 0.5759640601658865
+      }
+    },
+    "reconstruction_r2": 0.5586635702596144,
+    "total_variance_explained_ratio": 0.515761506929362
+  },
+  "fa_vs_pca_pc1_correlation": {
+    "dominance": 0.971392613578919,
+    "verticality": 0.9063298999094975
+  },
+  "method": "1-factor FA per hand-defined axis (z-scored components)",
+  "pca_benchmark_same_features": {
+    "all_components_pc1": {
+      "cumulative_explained_variance_ratio": 0.4767074757812296,
+      "explained_variance_ratio": [
+        0.4767074757812296
+      ],
+      "n_components": 1
+    },
+    "all_components_pc1_pc2": {
+      "cumulative_explained_variance_ratio": 0.6051809016264201,
+      "explained_variance_ratio": [
+        0.4767074757812296,
+        0.12847342584519053
+      ],
+      "n_components": 2
+    },
+    "dominance_pc1": {
+      "cumulative_explained_variance_ratio": 0.590277146761026,
+      "explained_variance_ratio": [
+        0.590277146761026
+      ],
+      "n_components": 1
+    },
+    "verticality_pc1": {
+      "cumulative_explained_variance_ratio": 0.43336169276387687,
+      "explained_variance_ratio": [
+        0.43336169276387687
+      ],
+      "n_components": 1
+    }
+  },
+  "verticality_axis": {
+    "mean_communality": 0.3718858562942766,
+    "n_components": 7,
+    "n_obs": 288,
+    "per_variable": {
+      "avg_pass_length": {
+        "communality": 0.6678786294126722,
+        "loading": 0.8172384165056561,
+        "noise_variance": 0.33207386248190995
+      },
+      "direct_attack_volume_per90": {
+        "communality": 0.051345539973953545,
+        "loading": 0.22659554270539733,
+        "noise_variance": 0.9486460039846885
+      },
+      "direct_speed_mps": {
+        "communality": 0.12612015960761094,
+        "loading": 0.3551340023253349,
+        "noise_variance": 0.8738538620391418
+      },
+      "hockey_assists_per90": {
+        "communality": 0.15007769042808458,
+        "loading": -0.38739861954850147,
+        "noise_variance": 0.8498730396422627
+      },
+      "line_breaking_passes_per90": {
+        "communality": 0.01722867313745804,
+        "loading": -0.13125804027737897,
+        "noise_variance": 0.9827594311569291
+      },
+      "pass_distance_ratio": {
+        "communality": 0.6040007253098812,
+        "loading": 0.7771748357415346,
+        "noise_variance": 0.39598638114083395
+      },
+      "progressive_pass_ratio": {
+        "communality": 0.986549576190276,
+        "loading": 0.9932520204813459,
+        "noise_variance": 0.01356221164181326
+      }
+    },
+    "reconstruction_r2": 0.3766737794950801,
+    "total_variance_explained_ratio": 0.3718858562942766
+  }
+}

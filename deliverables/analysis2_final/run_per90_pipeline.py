@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 analysis2_final: manual Dominance × Verticality map (FA Option B).
 
@@ -30,11 +29,11 @@ def parse_args() -> argparse.Namespace:
 
 
 def _run(mod_path: Path, *args: str) -> None:
-    # Prefer project-local venv interpreter when present, for reproducibility.
+    # prefer project-local venv interpreter when present, for reproducibility.
     venv_py = ROOT / ".venv" / "bin" / "python"
     py = str(venv_py) if venv_py.exists() else sys.executable
     env = dict(**{k: v for k, v in dict(**__import__("os").environ).items()})
-    # Avoid slow/fragile font cache writes in restricted environments.
+    # avoid slow/fragile font cache writes in restricted environments.
     env.setdefault("MPLCONFIGDIR", str(ROOT / ".cache" / "matplotlib"))
     cmd = [py, str(mod_path), *args]
     print("+", " ".join(cmd), flush=True)

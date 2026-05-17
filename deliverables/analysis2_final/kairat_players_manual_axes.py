@@ -1,11 +1,11 @@
-#!/usr/bin/env python3
 """
 Project Kairat players onto the same manual Dominance × Verticality space.
 
 Approach:
 - Compute player aggregates across all matches involving Kairat (StatsBomb JSON).
 - Build player-level proxies consistent with team components where possible.
-- Convert to team-equivalent units for additive count-like components (× additive_scale).
+- Individual per-90 for count-like stats; multiply *_per90 by additive_scale before z-scoring
+  so magnitudes match team-match rows (same approach as src kairat_players_pca_scatter).
 - Apply the same z-score parameters and FA loadings learned on team-match rows.
 
 Writes:
@@ -31,6 +31,9 @@ import pandas as pd
 
 
 GOAL_X = 120.0
+
+# additive count-like components: individual per-90 × this factor ≈ team-match per-90 scale.
+ADDITIVE_PER90_SUFFIX = "_per90"
 
 
 def parse_args() -> argparse.Namespace:
@@ -114,7 +117,7 @@ def match_duration_minutes(events: list[dict[str, Any]]) -> float:
 
 
 def playing_time_minutes_one_match(events: list[dict[str, Any]], team_name: str) -> dict[str, float]:
-    """Minutes per player from Starting XI + Substitution events (team filtered)."""
+    """minutes per player from starting XI + substitution events (team filtered)."""
     end_m = match_duration_minutes(events)
     starters: list[str] = []
     subs: list[dict[str, Any]] = []
@@ -242,7 +245,7 @@ def main() -> None:
     out = args.out_dir
     out.mkdir(parents=True, exist_ok=True)
 
-    # Load FA models (for z-score params + loadings)
+    # load FA models (for z-score params + loadings)
     dom = json.loads((out / "fa_model_dominance.json").read_text(encoding="utf-8"))
     ver = json.loads((out / "fa_model_verticality.json").read_text(encoding="utf-8"))
     dom_cols = dom["components"]
@@ -389,58 +392,30 @@ def main() -> None:
                 agg_by_player[prev_player].hockey += 1
                 team_tot.hockey += 1
 
-    # Build player table in the same component space (approx; some team-only components omitted)
+    # Build player table: individual per-90 for counts; raw ratios for rate-like components.
+    # Team-only components (actions_share, field_tilt, ppda, direct_speed, …) are filled in score_axis.
     rows = []
-    # team season baselines for ratio-style components
-    team_pcr = _safe_div(team_tot.pass_comp, team_tot.pass_att) or 0.0
-    team_prog_ratio = _safe_div(team_tot.progressive_passes, team_tot.pass_att) or 0.0
-    team_pass_dist_ratio = _safe_div(team_tot.pass_vert, team_tot.pass_horiz + 1e-9) or 0.0
-    team_avg_pass_len = (team_tot.pass_len_sum / team_tot.pass_len_n) if team_tot.pass_len_n > 0 else 0.0
-    # team per90 baselines for additive components
-    team_deep_per90 = 90.0 * team_tot.deep_comp / team_minutes_total if team_minutes_total > 0 else 0.0
-    team_zone14_per90 = 90.0 * team_tot.zone14 / team_minutes_total if team_minutes_total > 0 else 0.0
-    team_linebreak_per90 = 90.0 * team_tot.line_break / team_minutes_total if team_minutes_total > 0 else 0.0
-    team_hockey_per90 = 90.0 * team_tot.hockey / team_minutes_total if team_minutes_total > 0 else 0.0
-
     for pname, a in agg_by_player.items():
         mins = minutes_by_player.get(pname, 0.0)
         if mins <= 0:
             continue
-        # Player baselines (ratios are volatile for low-volume players; we will shrink toward team by involvement)
         pass_completion_rate = _safe_div(a.pass_comp, a.pass_att)
         progressive_pass_ratio = _safe_div(a.progressive_passes, a.pass_att)
         pass_distance_ratio = _safe_div(a.pass_vert, a.pass_horiz + 1e-9)
         avg_pass_length = (a.pass_len_sum / a.pass_len_n) if a.pass_len_n > 0 else None
 
-        # Involvement weight: share of team passes attempted across the season
-        w_involve = (float(a.pass_att) / float(team_tot.pass_att)) if team_tot.pass_att > 0 else 0.0
-        w_involve = float(max(0.0, min(1.0, w_involve)))
-
-        # TEAM-NORMALIZED component values:
-        # - ratios: shrink toward the team baseline by involvement
-        pcr_eq = team_pcr + w_involve * ((pass_completion_rate or team_pcr) - team_pcr)
-        prog_eq = team_prog_ratio + w_involve * ((progressive_pass_ratio or team_prog_ratio) - team_prog_ratio)
-        dist_eq = team_pass_dist_ratio + w_involve * ((pass_distance_ratio or team_pass_dist_ratio) - team_pass_dist_ratio)
-        len_eq = team_avg_pass_len + w_involve * ((avg_pass_length or team_avg_pass_len) - team_avg_pass_len)
-        # - additive per90: allocate team per90 by share of team totals (so sums match the team)
-        deep_eq = team_deep_per90 * (float(a.deep_comp) / float(team_tot.deep_comp)) if team_tot.deep_comp > 0 else 0.0
-        zone14_eq = team_zone14_per90 * (float(a.zone14) / float(team_tot.zone14)) if team_tot.zone14 > 0 else 0.0
-        linebreak_eq = team_linebreak_per90 * (float(a.line_break) / float(team_tot.line_break)) if team_tot.line_break > 0 else 0.0
-        hockey_eq = team_hockey_per90 * (float(a.hockey) / float(team_tot.hockey)) if team_tot.hockey > 0 else 0.0
-
         rows.append(
             {
                 "player": pname,
                 "minutes_proxy": mins,
-                "involvement_pass_share": w_involve,
-                "pass_completion_rate": pcr_eq,
-                "deep_completions_per90": deep_eq,
-                "zone14_touches_per90": zone14_eq,
-                "line_breaking_passes_per90": linebreak_eq,
-                "hockey_assists_per90": hockey_eq,
-                "progressive_pass_ratio": prog_eq,
-                "pass_distance_ratio": dist_eq,
-                "avg_pass_length": len_eq,
+                "pass_completion_rate": pass_completion_rate,
+                "deep_completions_per90": 90.0 * float(a.deep_comp) / float(mins),
+                "zone14_touches_per90": 90.0 * float(a.zone14) / float(mins),
+                "line_breaking_passes_per90": 90.0 * float(a.line_break) / float(mins),
+                "hockey_assists_per90": 90.0 * float(a.hockey) / float(mins),
+                "progressive_pass_ratio": progressive_pass_ratio,
+                "pass_distance_ratio": pass_distance_ratio,
+                "avg_pass_length": avg_pass_length,
             }
         )
 
@@ -449,7 +424,7 @@ def main() -> None:
         raise ValueError("No player rows produced.")
     pdf = pdf.sort_values("minutes_proxy", ascending=False).head(int(args.top_n)).copy()
 
-    # Map players into dominance/verticality using FA loadings + zscore params.
+    # map players into dominance/verticality using FA loadings + zscore params.
     def score_axis(
         pdf: pd.DataFrame,
         cols: list[str],
@@ -463,12 +438,13 @@ def main() -> None:
         zcols = []
         for c in cols:
             if c not in pdf.columns:
-                # Components players don't "own" (team-context). Use Kairat baseline z so
-                # players are plotted relative to the team style they played in.
+                # Team-context components (possession share, PPDA, direct speed, …).
                 z = np.full(len(pdf), float(baseline_z.get(c, 0.0)), dtype=float)
             else:
-                v = pd.to_numeric(pdf[c], errors="coerce").fillna(float(mu.get(c, 0.0)))
-                # Per90 columns are already team-normalized in this player view.
+                v = pd.to_numeric(pdf[c], errors="coerce").fillna(float(mu.get(c, 0.0))).to_numpy(dtype=float)
+                # Individual per-90 counts are ~1/11 of team-match per-90; scale before z-scoring.
+                if c.endswith(ADDITIVE_PER90_SUFFIX):
+                    v = v * float(additive_scale)
                 z = (v - float(mu.get(c, 0.0))) / float(sd.get(c, 1.0) or 1.0)
             zcols.append(z)
         Z = np.vstack(zcols).T
@@ -496,14 +472,17 @@ def main() -> None:
 
     pdf.to_csv(out / "kairat_players_manual_axes.csv", index=False)
 
-    # Plot players + team centroid
+    # plot players + team centroid
     fig, ax = plt.subplots(figsize=(11, 7.5))
     ax.scatter(kx, ky, s=240, c="#2c5282", edgecolors="black", linewidths=1.8, zorder=6, label=f"{args.team} centroid")
     ax.scatter(kx, ky, s=340, facecolors="none", edgecolors="black", linewidths=2.0, zorder=7)
     ax.scatter(pdf["dominance_score"].values, pdf["verticality_score"].values, s=80, c="#285e61", edgecolors="white", linewidths=0.5, zorder=5, alpha=0.92)
     for _, r in pdf.iterrows():
         ax.annotate(str(r["player"]), (float(r["dominance_score"]), float(r["verticality_score"])), xytext=(4, 4), textcoords="offset points", fontsize=7, alpha=0.95)
-    ax.set_title(f"{args.team} players on manual Dominance × Verticality map (top {args.top_n} by minutes)")
+    ax.set_title(
+        f"{args.team} players on manual Dominance × Verticality map "
+        f"(top {args.top_n} by minutes; additive per-90 ×{args.additive_scale:g} → team scale)"
+    )
     ax.set_xlabel("Dominance (FA score)")
     ax.set_ylabel("Verticality / Tempo (FA score)")
     fig.tight_layout()

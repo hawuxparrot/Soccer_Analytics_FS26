@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Plot manual Dominance × Verticality maps (all teams + Kairat highlighted).
 
@@ -62,7 +61,7 @@ def main() -> None:
     df = pd.read_csv(out / "team_match_manual_axes.csv")
     cent = pd.read_csv(out / "team_centroids_manual_axes.csv")
 
-    # --- Plot 1: all match clouds + team centroids
+    # plot 1: all match clouds + team centroids
     team_names_sorted = sorted(cent["team_name"].astype(str).unique())
     palette = distinct_team_colors(len(team_names_sorted))
     team_to_color = {t: palette[i] for i, t in enumerate(team_names_sorted)}
@@ -102,7 +101,7 @@ def main() -> None:
                 zorder=6,
             )
 
-    # Label a small curated set of teams/points (requested).
+    # label a small curated set of teams/points.
     cent2 = cent.copy()
     cent2["team_name"] = cent2["team_name"].astype(str)
     # 1) Manchester City
@@ -139,7 +138,7 @@ def main() -> None:
     fig.savefig(out / "fig_playstyle_centroids_and_variance.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-    # --- Plot 2: match-level map, highlight Kairat and annotate
+    # plot 2: match-level map, highlight Kairat and annotate
     fig2, ax2 = plt.subplots(figsize=(9, 6.8))
     ax2.scatter(
         df["dominance_score"].values,
