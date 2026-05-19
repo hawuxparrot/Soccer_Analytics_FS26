@@ -81,9 +81,9 @@ Here I list the top 6 players:
 | 5 | E. Tapalov | 48.58 | 69.4% | RB |
 | 6 | Luís Mata | 45.89 | 76.4% | LB |
 
-**Methodology.** Each row is a StatsBomb `Pass` event from Kairat's 8 league phase matches (`data/raw/statsbomb/league_phase/{statsbomb_id}.json`). A pass is judged successful if `pass.outcome` is null; anything else (e.g., "Incomplete") counts as not completed. `passes_per90 = total passes × 90 / minutes played`, using the same minutes from `league_player_metrics.csv` used throughout this chapter.
+**Methodology:** Each row is a StatsBomb `Pass` event from Kairat's 8 league phase matches (`data/raw/statsbomb/league_phase/{statsbomb_id}.json`). A pass is judged successful if `pass.outcome` is null; anything else (e.g., "Incomplete") counts as not completed. `passes_per90 = total passes × 90 / minutes played`, using the same minutes from `league_player_metrics.csv` used throughout this chapter.
 
-**Structural conclusion.** The top four passers per 90 minutes are three centre-backs and one midfielder (Martynovich, Sorokin, Arad, Shirobokov). This is expected and typical of most modern football teams.
+**Structural conclusion:** The top four passers per 90 minutes are three centre-backs and one midfielder (Martynovich, Sorokin, Arad, Shirobokov). This is expected and typical of most modern football teams.
 
 Reproduce the CSV: run `2775_build_kairat_player_pass_stats.py` from the `snippets/` directory (requires data in `data/raw/statsbomb/league_phase/`).
 
@@ -93,7 +93,7 @@ Reproduce the CSV: run `2775_build_kairat_player_pass_stats.py` from the `snippe
 
 ![Kairat – Total xG vs Goals (UCL League Phase)](../results/figures/player_benchmarks/Kairat_xG_vs_Goals.png)
 
-**Squad level.** Across 8 league phase matches, Kairat scored a total of 7 goals (SkillCorner sum). For players who took at least one shot, the total xG from StatsBomb is roughly 6.14 – overall about +0.86 above expectation, but extremely unevenly distributed: Satpaev and Jorginho have the highest number of goalscoring opportunities, Gromyko has 0.67 xG but zero goals, and one midfielder Sadybekov scored an improbable goal on almost zero shot quality.
+**Squad level:** Across 8 league phase matches, Kairat scored a total of 7 goals (SkillCorner sum). For players who took at least one shot, the total xG from StatsBomb is roughly 6.14 – overall about +0.86 above expectation, but extremely unevenly distributed: Satpaev and Jorginho have the highest number of goalscoring opportunities, Gromyko has 0.67 xG but zero goals, and one midfielder Sadybekov scored an improbable goal on almost zero shot quality.
 
 
 ## Attackers
