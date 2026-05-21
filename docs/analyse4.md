@@ -178,3 +178,10 @@ The defensive line shoulders more build-up and progression responsibility than a
 The two starting centre-backs have extreme passing/carrying spikes, while the third defender provides high tackle volume.
 
 This table is not making the claim that these players are individually as good as UCL benchmark names.  The focus is on the shape of the percentile distributions: it tells us what kind of role each player plays in Kairat.
+
+
+## it seems like Path B: ![Kairat Attackers – SkillCorner Off-Ball Ranking](../results/figures/player_benchmarks/22_Kairat_Attackers_Dynamic_Radar_Ranking_Table.png) 
+
+Path B: ![Kairat Defenders – SkillCorner Off-Ball Ranking](../results/figures/player_benchmarks/24_Kairat_Defenders_Dynamic_Radar_Ranking_Table.png)
+are too small and looks unclear.
+I can also use the CSV version, when I later work on the Gitlab Wiki page
