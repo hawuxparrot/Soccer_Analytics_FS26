@@ -1,4 +1,4 @@
-"""Generate 24_* from league_player_metrics.csv + kairat_dynamic_metrics.csv only."""
+"""Defenders — dynamic ranking table, off-ball run metrics (part 1 of 2)."""
 from pathlib import Path
 
 from dynamic_radar_common import run_dynamic_ranking_table
@@ -6,11 +6,17 @@ from dynamic_radar_common import run_dynamic_ranking_table
 ROOT = Path(__file__).resolve().parents[1]
 LEAGUE_FILE = ROOT / "data" / "processed" / "analysis3" / "league_player_metrics.csv"
 DYNAMIC_FILE = ROOT / "data" / "processed" / "analysis3" / "kairat_dynamic_metrics.csv"
-RANKING_CSV = ROOT / "data" / "processed" / "analysis3" / "kairat_defenders_dynamic_radar_rankings.csv"
-OUT_PNG = ROOT / "results" / "figures" / "player_benchmarks" / "24_Kairat_Defenders_Dynamic_Radar_Ranking_Table.png"
+RANKING_CSV = ROOT / "data" / "processed" / "analysis3" / "kairat_defenders_dynamic_radar_rankings_part1.csv"
+OUT_PNG = (
+    ROOT
+    / "results"
+    / "figures"
+    / "player_benchmarks"
+    / "241_Kairat_Defenders_Dynamic_Radar_Ranking_Table_Part1.png"
+)
 
 MIN_MINUTES = 300
-TITLE = "Kairat Defenders — Dynamic per-metric squad ranking (high → low)"
+TITLE = "Kairat Defenders — Off-ball runs (per 90, squad rank high → low)"
 
 
 def main():
@@ -22,6 +28,7 @@ def main():
         out_png=OUT_PNG,
         title=TITLE,
         min_minutes=MIN_MINUTES,
+        part=1,
     )
 
 

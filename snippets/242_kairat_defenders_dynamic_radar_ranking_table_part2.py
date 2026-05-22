@@ -1,4 +1,4 @@
-"""Generate 22_* from league_player_metrics.csv + kairat_dynamic_metrics.csv only."""
+"""Defenders — dynamic ranking table, passing options & engagements (part 2 of 2)."""
 from pathlib import Path
 
 from dynamic_radar_common import run_dynamic_ranking_table
@@ -6,22 +6,29 @@ from dynamic_radar_common import run_dynamic_ranking_table
 ROOT = Path(__file__).resolve().parents[1]
 LEAGUE_FILE = ROOT / "data" / "processed" / "analysis3" / "league_player_metrics.csv"
 DYNAMIC_FILE = ROOT / "data" / "processed" / "analysis3" / "kairat_dynamic_metrics.csv"
-RANKING_CSV = ROOT / "data" / "processed" / "analysis3" / "kairat_attackers_dynamic_radar_rankings.csv"
-OUT_PNG = ROOT / "results" / "figures" / "player_benchmarks" / "22_Kairat_Attackers_Dynamic_Radar_Ranking_Table.png"
+RANKING_CSV = ROOT / "data" / "processed" / "analysis3" / "kairat_defenders_dynamic_radar_rankings_part2.csv"
+OUT_PNG = (
+    ROOT
+    / "results"
+    / "figures"
+    / "player_benchmarks"
+    / "242_Kairat_Defenders_Dynamic_Radar_Ranking_Table_Part2.png"
+)
 
 MIN_MINUTES = 300
-TITLE = "Kairat Attackers — Dynamic per-metric squad ranking (high → low)"
+TITLE = "Kairat Defenders — Passing options & engagements (per 90, squad rank high → low)"
 
 
 def main():
     run_dynamic_ranking_table(
-        "Attacker",
+        "Defender",
         league_file=LEAGUE_FILE,
         dynamic_file=DYNAMIC_FILE,
         ranking_csv=RANKING_CSV,
         out_png=OUT_PNG,
         title=TITLE,
         min_minutes=MIN_MINUTES,
+        part=2,
     )
 
 
