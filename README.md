@@ -1,45 +1,84 @@
-# Soccer Analytics (FS 2026): UEFA CL 2025-2026
+# Soccer Analytics FS26
 
-Meant for easy collaboration on code, visualizations, and data
+FC Kairat's 2025/26 UEFA Champions League league phase — team playstyle, player roles, and key-player profiles from StatsBomb events and SkillCorner tracking. Data is proprietary StatsBomb data and is deliberately excluded from the repo.
 
-## Environment
-Environment should be configured as follows:
-1. Create conda environment with ```conda create -n {$NAME} python=3.11```  (chose low version number to avoid compatibility issues)
-2. Navigate to project directory,run ```conda activate {$NAME}``` to activate environment. This should be performed every time you work on the project
-3. ```pip install -r requirements.txt``` to install requirements listed in requirements.txt. Feel free to add libraries whenever needed
-4. Download and install data (currently found in gitlab repo, may be found in polybox later)
+## Analyses
 
-## Notes
-The data in the data/statsbomb/league_phase folder does not seem to be friendly to statsbombpy_local, need to write own scripts to extract data.
-To save everyones time, Kairat's data is at 4028822_lineups.json, 4028822 seems to be te id
 
-This repository is part of course 
-[851-0557-00L Soccer Analytics](https://www.vvz.ethz.ch/Vorlesungsverzeichnis/lerneinheit.view?semkez=2026S&ansicht=ALLE&lerneinheitId=199148&lang=en), 
-but all project work is performed in the associated 
-[**wiki**](https://gitlab.ethz.ch/socceranalytics/uefa-cl-2025-2026/-/wikis/home
-),
-where you will also find the slides from the lectures.
+| #   | Topic              | Question                                                                                    | Code                                           | Write-up                                 |
+| --- | ------------------ | ------------------------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------- |
+| 2   | **Team playstyle** | How does Kairat's tactical identity compare to other UCL teams, and which players shape it? | `deliverables/analysis2_final/`                | `[docs/analysis2.md](docs/analysis2.md)` |
+| 3   | **Key players**    | Which individuals most change what Kairat can do (Satpaev, Gromyko, Martynovich)?           | `snippets/2751`–`2754`                         | `[docs/analysis3.md](docs/analysis3.md)` |
+| 4   | **Player roles**   | What is each regular's role — vs UCL peers and within the squad?                            | `snippets/10`–`16`, `221`–`242`, `2774`–`2775` | `[docs/analyse4.md](docs/analyse4.md)`   |
 
-<strong><big>[`--- GO TO WIKI ---`](https://gitlab.ethz.ch/socceranalytics/uefa-cl-2025-2026/-/wikis/home)</big></strong>
 
-### Analysis 1
+**Analysis 2** maps every team–match onto a hand-defined **Dominance × Verticality** plane (factor analysis on z-scored per-90 proxies), then overlays Kairat matches and top players.
 
-### Analysis 2
-Clusters teams based on playstyle feature vector (includes basically every not-really-advanced-stat out there, could add these but they are a pain to implement).
+**Analysis 3** builds league-wide and Kairat-specific player tables, spatial profile maps, and benchmark peer tables for three hinge players.
 
-**Per-90 pipeline (team PCA + DBSCAN + Kairat attribution + player PCA overlay):** from the repo root run `python analyses/02/run_analysis2_per90.py` (sets `PYTHONPATH` for you). Default tag is `per90_mins` (matches `docs/analysis2.md` figure paths). This also writes `fig_kairat_players_on_team_pca.png` (top 15 players by minutes on the same PCA as the team centroid). Use `--skip-*` flags to rerun only part of the chain.
+**Analysis 4** compares Kairat regulars (≥300 min) on 12 StatsBomb metrics via overlay radars and ranking tables (Path A), and on 17 SkillCorner off-ball metrics within the squad (Path B), plus passing accuracy and xG vs goals supplements.
 
-**GitLab-style snippets:** see `deliverables/analysis2/README.md` — flat scripts in `deliverables/analysis2/` that import each other; outputs default next to those scripts.
+## Setup
 
-**Manual steps** (with `PYTHONPATH=src` or `pip install -e .`):
+Python 3.9+. From the repo root:
 
-- `python -m features.team_playstyle_features` then `python -m features.team_playstyle_aggregate` build `data/processed/playstyle/`.
-- `python -m visualization.team_playstyle_combined_viz --feature-set per100actions --output-tag per100actions` (or `--feature-set per90 --output-tag <tag>`) writes clustering tables under `data/interim/playstyle/<tag>/` and figures under `results/figures/analysis_b_playstyle/<tag>/`.
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+pip install -e .
+```
 
-#### Summary of Findings:
-Clear similarity of Kairat with other "underdog" teams in CL. We have Man City at one end, which we can interpret as representing dominant, possession-based play focusing on breaking down weaker opposition. At the other we have small teams with less financial resources and therefore few if any superstars and quality players. A notable outlier is Atletico Madrid (lol), who play very similar to Kairat and other underdog teams despite being a well-funded and successful club. (Note: they are known for playing defensively and countering)
+Required data: `data/matches.csv` and StatsBomb event JSONs under `data/statsbomb/league_phase/`. Analyses 3–4 also use SkillCorner files under `data/raw/`.
 
-*focus on relating this to individual players: show how individual characteristics and quality of Kairat players leads to this playstyle*
+## Workflows
 
-### Analysis 3
+### Analysis 2 — playstyle map (current)
+
+Self-contained scripts in `deliverables/analysis2_final/` (no `src/` imports):
+
+```bash
+python deliverables/analysis2_final/run_per90_pipeline.py --tag per90_mins
+```
+
+Outputs → `deliverables/analysis2_final/outputs/<tag>/` (centroid map, Kairat match overlay, player overlay, CSVs, FA models).
+
+Individual steps: `team_match_manual_axes.py` → `plot_manual_axes.py` → `kairat_players_manual_axes.py`. See `[deliverables/analysis2_final/README.md](deliverables/analysis2_final/README.md)`.
+
+**Alternative:** package-based PCA / DBSCAN pipeline via `analyses/02/run_analysis2_per90.py` (`src/features/`, `src/models/`, `src/visualization/`). Legacy flat scripts in `deliverables/analysis2/`.
+
+### Analysis 3 — key players
+
+Run from repo root in order:
+
+```bash
+python snippets/2751_build_league_player_table.py
+python snippets/2752_build_kairat_dynamic_table.py
+python snippets/2753_make_key_player_maps.py
+python snippets/2754_make_key_player_benchmarks.py
+```
+
+Produces league/Kairat metric tables, three spatial profile figures, and benchmark summaries.
+
+### Analysis 4 — player roles
+
+Build shared inputs first (same as Analysis 3 steps 1–2), then run position-specific snippets in `snippets/`:
+
+- **Path A (UCL percentiles):** `10`, `12`, `13` (overlay radars); `14`, `15`, `16` (ranking tables)
+- **Path B (squad off-ball):** `221`–`242` (dynamic ranking tables, two parts per line)
+- **Supplements:** `2775_build_kairat_player_pass_stats.py`, `2774_kairat_xg_vs_goals_chart.py`
+
+Shared styling: `overlay_radar_common.py`, `position_radar_benchmark_common.py`, `dynamic_radar_common.py`, `name_map.py`.
+
+## Repo layout
+
+
+| Path                                            | Purpose                                                |
+| ----------------------------------------------- | ------------------------------------------------------ |
+| `src/`                                          | Reusable package (feature extraction, clustering, viz) |
+| `deliverables/analysis2_final/`                 | Current Analysis 2 pipeline                            |
+| `snippets/`                                     | One-off scripts for Analyses 3–4 figures and tables    |
+| `docs/`                                         | Methodology and narrative notes                        |
+| `data/raw/`, `data/interim/`, `data/processed/` | Inputs and intermediate tables                         |
+| `results/`, `models/`, `reports/`               | General output locations                               |
+
 
